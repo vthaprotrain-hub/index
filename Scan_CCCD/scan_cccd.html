@@ -79,8 +79,25 @@ h1,h2,p{margin:0;text-wrap:balance}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .hud-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(var(--safe-t) + 10px) max(12px,var(--safe-r)) 10px max(12px,var(--safe-l));background:linear-gradient(#000a,#0000)}
 .tools{display:flex;gap:8px;min-width:44px;justify-content:flex-end}
+.sheet{position:absolute;inset:0;z-index:15;display:flex;align-items:flex-end}
+.sheet[hidden]{display:none}
+.sheet-back{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.sheet-panel{position:relative;width:100%;max-height:82%;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;border-top:1px solid var(--line-2);padding:10px 16px calc(var(--safe-b) + 16px);display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.sheet-grab{width:42px;height:4px;border-radius:2px;background:var(--idle);opacity:.6;margin:2px auto 2px}
+.sheet h3{margin:0;font-size:18px}
+.sheet-note{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.cam-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.cam-grp{margin:8px 2px 0;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.cam-opt{width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;column-gap:10px;row-gap:2px;align-items:center;padding:12px 14px;min-height:58px;border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);cursor:pointer}
+.cam-opt b{font-size:15.5px}
+.cam-opt small{grid-column:1;color:var(--ink-2);font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
+.cam-opt .tick{grid-row:1/3;grid-column:2;width:24px;height:24px;border-radius:50%;border:2px solid var(--idle);display:grid;place-items:center;font-size:14px;font-weight:800;color:transparent}
+.cam-opt[aria-checked="true"]{border-color:var(--teal);background:var(--teal-soft)}
+.cam-opt[aria-checked="true"] .tick{border-color:var(--teal);background:var(--teal);color:#06292a}
+.cam-opt:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.cam-opt[data-low="1"] small em{color:var(--warn);font-style:normal}
 .steps{list-style:none;margin:0;padding:4px;display:flex;gap:4px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.steps li{display:flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;font-size:13.5px;font-weight:650;color:var(--ink-2);white-space:nowrap}
+.steps li{cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;font-size:13.5px;font-weight:650;color:var(--ink-2);white-space:nowrap}
 .steps li i{width:18px;height:18px;border-radius:50%;border:2px solid var(--idle);display:grid;place-items:center;font-style:normal;font-size:11px}
 .steps li[data-st="active"]{background:var(--teal-soft);color:var(--ink)}
 .steps li[data-st="active"] i{border-color:var(--teal)}
@@ -209,12 +226,12 @@ h1,h2,p{margin:0;text-wrap:balance}
   <header class="hud-top" id="hudTop">
     <button class="icon-btn" id="btnClose" aria-label="Thoát khỏi màn quét"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <ol class="steps" id="stepsBar" aria-label="Tiến độ quét">
-      <li data-side="front" data-st="active"><i>1</i>Mặt trước</li>
-      <li data-side="back" data-st="idle"><i>2</i>Mặt sau</li>
+      <li data-side="front" data-st="active" role="button" tabindex="0" title="Quét mặt trước"><i>1</i>Mặt trước</li>
+      <li data-side="back" data-st="idle" role="button" tabindex="0" title="Quét mặt sau"><i>2</i>Mặt sau</li>
     </ol>
     <div class="tools">
       <button class="icon-btn" id="btnTorch" aria-label="Bật đèn flash" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg></button>
-      <button class="icon-btn" id="btnSwitch" aria-label="Đổi camera" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M20 16v3h-3"/><path d="M5 9a8 8 0 0 1 13-3M19 15a8 8 0 0 1-13 3"/></svg></button>
+      <button class="icon-btn" id="btnSwitch" aria-label="Chọn camera" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M20 16v3h-3"/><path d="M5 9a8 8 0 0 1 13-3M19 15a8 8 0 0 1-13 3"/></svg></button>
     </div>
   </header>
   <footer class="hud-bottom" id="hudBottom">
@@ -226,6 +243,16 @@ h1,h2,p{margin:0;text-wrap:balance}
       <li data-k="light" data-s="idle"><i></i>Ánh sáng</li>
     </ul>
   </footer>
+  <div class="sheet" id="camSheet" role="dialog" aria-modal="true" aria-labelledby="camSheetTitle" hidden>
+    <div class="sheet-back" id="camBack"></div>
+    <div class="sheet-panel">
+      <div class="sheet-grab"></div>
+      <h3 id="camSheetTitle">Chọn camera</h3>
+      <p class="sheet-note">Luôn bắt đầu bằng camera mặc định (thường là ống kính chính, nét nhất). Máy có nhiều ống kính có thể thử đổi nếu ảnh bị méo, mờ hoặc không lấy nét được.</p>
+      <ul class="cam-list" id="camList" role="radiogroup" aria-label="Danh sách camera"></ul>
+      <button class="btn" id="camClose" type="button">Xong</button>
+    </div>
+  </div>
 </section>
 
 <!-- ======================= 3. XEM LẠI ======================= -->
@@ -319,8 +346,8 @@ h1,h2,p{margin:0;text-wrap:balance}
       minContrast: 55
     },
     classify: {
-      skinMin: 0.5, inkMin: 0.5,         // ngưỡng điểm bằng chứng (0..1)
-      inkDelta: 16
+      inkLo: 6, inkSpan: 24,             // "mực mềm" = clamp((nền cục bộ − độ sáng − inkLo) / inkSpan)
+      minDecisive: 0.4, minMargin: 0.15  // độ dứt khoát tối thiểu, và hơn hướng 180° còn lại ít nhất chừng này
     }
   };
 
@@ -800,64 +827,85 @@ h1,h2,p{margin:0;text-wrap:balance}
     return n ? c / n : 0;
   }
 
-  const PORTRAIT = [0.04, 0.26, 0.32, 0.80];      // vùng ảnh chân dung (mặt trước), thẻ nằm ngang, ảnh bên trái
-  const FACE = [0.06, 0.30, 0.30, 0.72];          // lõi vùng chân dung dùng đếm màu da
-  const MRZ_ZONES = [[0.05, 0.30], [0.35, 0.65], [0.70, 0.95]]; // 3 đoạn ngang của dải MRZ/mã vạch ở đáy mặt sau
-  const MRZ_Y = [0.82, 0.97];
+  // Các vùng đặc trưng (tỉ lệ theo thẻ nằm ngang, đo trên CCCD gắn chip thật):
+  //  FP   = vùng 2 vân tay (mặt sau, phía trên bên phải)
+  //  LB   = góc trái-dưới (mặt sau: dòng MRZ chạy suốt chiều ngang; mặt trước: ảnh chân dung nên rất thưa chữ)
+  //  PORT = vùng ảnh chân dung (mặt trước)
+  //  RB / TXT = vùng chữ nửa phải (cả hai mặt đều có chữ ở đây → dùng làm mốc chuẩn hoá và để biết "có thẻ có chữ")
+  const ZONE = { FP: [0.52, 0.10, 0.99, 0.50], LB: [0.03, 0.66, 0.30, 0.95], PORT: [0.03, 0.36, 0.28, 0.80], RB: [0.35, 0.66, 0.95, 0.95], TXT: [0.35, 0.30, 0.95, 0.62], QR: [0.80, 0.06, 0.97, 0.30] };
+
+  /** Tương quan theo hàng giữa nửa trái và nửa phải ở dải đáy: dải MRZ chạy suốt chiều ngang nên hai phía có cùng các dòng chữ. */
+  function rowCorr(ink, W, H, rot) {
+    const prof = (x0, x1) => {
+      const ya = Math.round(0.60 * H), yb = Math.round(0.98 * H), xa = Math.round(x0 * W), xb = Math.round(x1 * W), out = new Float32Array(yb - ya);
+      for (let y = ya; y < yb; y++) {
+        let c = 0;
+        for (let x = xa; x < xb; x++) c += ink[(rot ? H - 1 - y : y) * W + (rot ? W - 1 - x : x)];
+        out[y - ya] = c / (xb - xa);
+      }
+      const sm = new Float32Array(out.length);
+      for (let i = 0; i < out.length; i++) sm[i] = (out[Math.max(0, i - 1)] + out[i] + out[Math.min(out.length - 1, i + 1)]) / 3;
+      return sm;
+    };
+    const a = prof(0.04, 0.30), b = prof(0.35, 0.93), n = a.length;
+    let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
+    let sab = 0, saa = 0, sbb = 0;
+    for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; }
+    return sab / Math.sqrt(saa * sbb + 1e-9);
+  }
 
   /**
-   * Nhận dạng mặt thẻ từ ảnh đã cắt phẳng.
-   * Bằng chứng mặt TRƯỚC: ảnh chân dung bên trái (màu da + khối tối).
-   * Bằng chứng mặt SAU : dải chữ/mã vạch dày đặc suốt chiều ngang ở đáy thẻ (MRZ).
-   * Thử cả hướng 0° và 180° (thẻ bị lộn ngược).
+   * Nhận mặt trước/sau của CCCD trên ảnh thẻ chuẩn hoá. Chỉ dùng cấu trúc "mực mềm" (mức tối hơn nền cục bộ, 0..1) và các TỈ LỆ giữa
+   * vùng này với vùng chữ nửa phải, nên không phụ thuộc màu (thẻ thật có ánh ngũ sắc, ảnh lệch cân bằng trắng) và chịu được mờ nhẹ,
+   * thiếu sáng.
+   *  - Mặt sau: dải MRZ phủ kín cả nửa trái-dưới (rLB cao, nửa trái/phải cùng dòng chữ → corr cao), vân tay (rFP), chip/dấu (rPORT).
+   *  - Mặt trước: vùng chân dung nửa trái thưa mực (rLB, rPORT thấp), corr ≈ 0.
+   * Thử cả 0° và 180°; chọn hướng mà kết luận "dứt khoát" hơn.
    */
   function classify(card, opt) {
     const o = merge(DEFAULTS.classify, opt);
-    const W = card.w, H = card.h, d = card.data, N = W * H;
+    const W = card.w, H = card.h, N = W * H;
     const g = toGray(card);
-    const cc = medianRGB(card, W * 0.1, H * 0.1, W * 0.9, H * 0.9, 3);
-    const ccY = Math.max(60, (cc.r * 77 + cc.g * 150 + cc.b * 29) / 256);
-    const cr = Math.max(40, cc.r), cg = Math.max(40, cc.g), cb = Math.max(40, cc.b);
-    // bản đồ màu da (chuẩn hoá theo màu nền thẻ để chịu được lệch cân bằng trắng)
-    const skin = new Uint8Array(N), dark = new Uint8Array(N), ink = new Uint8Array(N);
-    const I = integralOf(g, W, H), R = 7;
+    const ink = new Float32Array(N), I = integralOf(g, W, H), R = 7;
     for (let y = 0; y < H; y++) {
       const ya = Math.max(0, y - R), yb = Math.min(H, y + R + 1);
       for (let x = 0; x < W; x++) {
-        const i = y * W + x, k = i * 4, r = d[k], gg = d[k + 1], b = d[k + 2], yl = g[i];
         const xa = Math.max(0, x - R), xb = Math.min(W, x + R + 1);
-        const area = (xb - xa) * (yb - ya);
-        const mean = (I[yb * (W + 1) + xb] - I[ya * (W + 1) + xb] - I[yb * (W + 1) + xa] + I[ya * (W + 1) + xa]) / area;
-        if (yl < mean - o.inkDelta) ink[i] = 1;
-        if (yl < 0.45 * ccY) dark[i] = 1;
-        if (r >= gg && gg >= b && yl > 55 && yl < 238) {
-          const nr = r / cr, ng = gg / cg, nb = b / cb;
-          if (nr > 0.45 && nr < 1.35 && ng / nr > 0.5 && ng / nr < 0.92 && nb / nr > 0.33 && nb / nr < 0.85 && ng > nb * 1.04 &&
-              (Math.abs(r - cc.r) + Math.abs(gg - cc.g) + Math.abs(b - cc.b)) / 3 > 30) skin[i] = 1;
-        }
+        const mean = (I[yb * (W + 1) + xb] - I[ya * (W + 1) + xb] - I[yb * (W + 1) + xa] + I[ya * (W + 1) + xa]) / ((xb - xa) * (yb - ya));
+        ink[y * W + x] = clamp((mean - g[y * W + x] - o.inkLo) / o.inkSpan, 0, 1);
       }
     }
-    let skinTotal = 0; for (let i = 0; i < N; i++) skinTotal += skin[i];
-
-    const evalRot = (rot) => {
-      const skinP = zoneFrac(skin, W, H, rot, FACE[0], FACE[1], FACE[2], FACE[3]);
-      const faceArea = (FACE[2] - FACE[0]) * (FACE[3] - FACE[1]);
-      const skinRest = Math.max(0, (skinTotal / N - skinP * faceArea) / (1 - faceArea));
-      const darkP = zoneFrac(dark, W, H, rot, PORTRAIT[0], PORTRAIT[1], PORTRAIT[2], PORTRAIT[3]);
-      const eSkin = clamp((skinP - 0.04 - 1.2 * skinRest) / 0.12, 0, 1);
-      const eDark = clamp((darkP - 0.08) / 0.14, 0, 1);
-      const front = 0.65 * eSkin + 0.35 * eDark;
-      const inks = MRZ_ZONES.map((z) => zoneFrac(ink, W, H, rot, z[0], MRZ_Y[0], z[1], MRZ_Y[1]));
-      const minInk = Math.min(inks[0], inks[1], inks[2]);
-      const back = clamp((minInk - 0.06) / 0.07, 0, 1) * (1 - 0.5 * front);
-      let side = null, conf = 0;
-      if (front >= o.skinMin && back < o.inkMin) { side = 'front'; conf = front - back; }
-      else if (back >= o.inkMin && front < o.skinMin) { side = 'back'; conf = back - front; }
-      return { rot, side, conf, front, back, skinP, skinRest, darkP, inks };
+    // độ sáng nền thẻ = phân vị 60% của độ sáng (không bị 2 vân tay/chữ kéo xuống)
+    const hist = new Uint32Array(256); for (let i = 0; i < N; i++) hist[g[i] | 0]++;
+    let acc = 0, bgL = 128; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= 0.6 * N) { bgL = Math.max(60, v); break; } }
+    const eval1 = (rot) => {
+      const f = {};
+      for (const k in ZONE) f[k] = zoneFrac(ink, W, H, rot, ZONE[k][0], ZONE[k][1], ZONE[k][2], ZONE[k][3]);
+      f.corr = rowCorr(ink, W, H, rot);
+      const ref = f.RB + 1e-3;
+      f.rLB = f.LB / ref; f.rPORT = f.PORT / ref;
+      // Độ tối TRUNG BÌNH của vùng (không đổi khi ảnh mờ): 2 vân tay là hai khối tối lớn → phân biệt hướng 0°/180° và bù cho "mực" mất đi khi mờ
+      const dz = (z) => (bgL - zoneFrac(g, W, H, rot, z[0], z[1], z[2], z[3])) / bgL;
+      f.dFP = dz(ZONE.FP); f.dLB = dz(ZONE.LB); f.dPORT = dz(ZONE.PORT);
+      const b = 0.35 * clamp((f.rLB - 0.62) / 0.30, 0, 1) + 0.30 * clamp((f.corr - 0.30) / 0.30, 0, 1) +
+                0.20 * clamp((f.rPORT - 0.55) / 0.25, 0, 1) + 0.15 * clamp((f.dFP - 0.14) / 0.08, 0, 1);
+      // bằng chứng ủng hộ mặt trước: nửa trái-dưới thưa chữ, tương quan hàng thấp, vùng vân tay không tối
+      const fr = 0.35 * clamp((0.62 - f.rLB) / 0.30, 0, 1) + 0.30 * clamp((0.30 - f.corr) / 0.30, 0, 1) + 0.20 * clamp((0.55 - f.rPORT) / 0.25, 0, 1) +
+                 0.15 * clamp((0.17 - f.dFP) / 0.06, 0, 1);
+      const gate = Math.min(clamp((f.RB - 0.04) / 0.04, 0, 1), clamp((f.TXT - 0.03) / 0.04, 0, 1)); // có thẻ có chữ chứ không phải tờ trắng/ảnh mờ
+      // phạt giả thuyết "đang lộn ngược": khi đó góc trái-dưới/vùng chân dung rơi đúng vào 2 vân tay (khối tối lớn) mà thẻ đặt đúng chiều thì không bao giờ có
+      const flipPenalty = 0.6 * clamp((Math.max(f.dLB, f.dPORT) - 0.15) / 0.07, 0, 1);
+      // đúng chiều thì góc trên-phải có mã QR (mặt trước) hoặc vân tay (mặt sau) → nhiều mực
+      const orient = 0.5 + 0.5 * clamp((f.QR - 0.12) / 0.08, 0, 1);
+      const sc = gate * (b - fr) * (1 - flipPenalty) * orient;
+      return { rot, gate, back: gate * b, front: gate * fr, dec: Math.abs(sc), isBack: sc > 0, f };
     };
-    const a = evalRot(false), b = evalRot(true);
-    const best = (b.side && (!a.side || b.conf > a.conf)) ? b : a;
-    return { side: best.side, rot180: best.side ? best.rot : false, conf: best.conf, r0: a, r180: b, cc };
+    const a = eval1(false), b = eval1(true);
+    const top = b.dec > a.dec ? b : a, other = top === a ? b : a;
+    const conf = top.dec - other.dec;
+    const ok = top.dec >= o.minDecisive && conf >= o.minMargin;
+    const cc = medianRGB(card, W * 0.1, H * 0.1, W * 0.9, H * 0.9, 3);
+    return { side: ok ? (top.isBack ? 'back' : 'front') : null, rot180: ok ? top.rot : false, conf: ok ? conf : 0, score: top.dec, r0: a, r180: b, cc };
   }
 
   /* ------------------------------------------------------------------ */
@@ -954,7 +1002,7 @@ h1,h2,p{margin:0;text-wrap:balance}
   const S = {
     screen: 'intro', mode: 'full', target: null,
     shots: { front: null, back: null }, confirmed: false,
-    stream: null, track: null, devices: [], devIdx: -1, torch: false, wake: null,
+    stream: null, track: null, devices: [], camPref: null, defaultDeviceId: null, sheetOpen: false, switching: false, torch: false, wake: null,
     stageW: 0, stageH: 0, guideCss: null,
     scanning: false, busy: false, timer: 0,
     hold: 0, prevQuad: null, noCardSince: 0, unknownSince: 0, lastMsgAt: 0, lastMsg: '', lastTone: 'info',
@@ -1018,11 +1066,16 @@ h1,h2,p{margin:0;text-wrap:balance}
     S.scanning = false; clearTimeout(S.timer);
     if (S.stream) for (const t of S.stream.getTracks()) t.stop();
     S.stream = null; S.track = null; video.srcObject = null; S.torch = false;
+    closeCamSheet();
     if (S.wake) { S.wake.release().catch(() => {}); S.wake = null; }
     const bt = $('#btnTorch'); bt.hidden = true; bt.setAttribute('aria-pressed', 'false');
   }
 
-  async function startCamera(deviceId) {
+  /**
+   * Mở camera. pref = null → camera MẶC ĐỊNH (để trình duyệt/hệ điều hành chọn ống kính sau chính qua facingMode),
+   * pref = deviceId → đúng camera đó (không tự lùi về camera khác, để người dùng biết mình đang thử camera nào).
+   */
+  async function startCamera(pref) {
     stopCamera();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('no-api'), { name: 'NoApi' });
     // yêu cầu độ phân giải theo chiều màn hình (dọc → khung hình dọc), tránh bị bóp về 1:1 trên một số máy
@@ -1030,9 +1083,9 @@ h1,h2,p{margin:0;text-wrap:balance}
     const mk = (extra) => ({ audio: false, video: Object.assign({ width: { ideal: cw }, height: { ideal: ch }, frameRate: { ideal: 30 } }, extra) });
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia(mk(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }));
+      stream = await navigator.mediaDevices.getUserMedia(mk(pref ? { deviceId: { exact: pref } } : { facingMode: { ideal: 'environment' } }));
     } catch (e) {
-      if (e && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      if (!pref && e && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
       else throw e;
     }
     S.stream = stream; S.track = stream.getVideoTracks()[0];
@@ -1040,16 +1093,98 @@ h1,h2,p{margin:0;text-wrap:balance}
     await video.play().catch(() => {});
     for (let i = 0; i < 60 && !video.videoWidth; i++) await sleep(50);
     if (!video.videoWidth) throw Object.assign(new Error('no-frames'), { name: 'NotReadableError' });
+    const st = (S.track.getSettings && S.track.getSettings()) || {};
+    if (!pref) S.defaultDeviceId = st.deviceId || null;
     try {
       const caps = S.track.getCapabilities ? S.track.getCapabilities() : {};
-      if (caps.focusMode && caps.focusMode.indexOf('continuous') >= 0) S.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+      // lấy nét / phơi sáng / cân bằng trắng liên tục (từng cái một: máy không hỗ trợ cái nào thì bỏ cái đó)
+      for (const k of ['focusMode', 'exposureMode', 'whiteBalanceMode']) {
+        if (caps[k] && caps[k].indexOf('continuous') >= 0) S.track.applyConstraints({ advanced: [{ [k]: 'continuous' }] }).catch(() => {});
+      }
       $('#btnTorch').hidden = !caps.torch;
     } catch (e) { /* bỏ qua */ }
     try { const d = await navigator.mediaDevices.enumerateDevices(); S.devices = d.filter((x) => x.kind === 'videoinput'); } catch (e) { S.devices = []; }
-    const curId = S.track.getSettings && S.track.getSettings().deviceId;
-    S.devIdx = Math.max(0, S.devices.findIndex((d) => d.deviceId === curId));
     $('#btnSwitch').hidden = S.devices.length < 2;
+    S.lowRes = Math.max(video.videoWidth, video.videoHeight) < 1280;
+    if (S.lowRes) toast(`Camera đang ở độ phân giải thấp (${video.videoWidth}×${video.videoHeight}). Thử chọn camera khác ở nút camera phía trên.`);
     try { if (navigator.wakeLock) S.wake = await navigator.wakeLock.request('screen'); } catch (e) { S.wake = null; }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Chọn camera (các ống kính khác nhau của máy)                        */
+  /* ------------------------------------------------------------------ */
+  /** Tên dễ hiểu cho từng camera, từ nhãn trình duyệt trả về (iOS: "Back Ultra Wide Camera"; Android: "camera2 2, facing back"). */
+  function describeCams(devs) {
+    const n = { back: 0, front: 0 };
+    return devs.map((d, i) => {
+      const raw = (d.label || '').trim(), l = raw.toLowerCase();
+      const facing = /front|user|selfie|facetime|trước/.test(l) ? 'front' : /back|rear|environment|sau/.test(l) ? 'back' : 'other';
+      let name;
+      if (!raw) name = 'Camera ' + (i + 1);
+      else if (facing === 'other') name = raw;
+      else {
+        n[facing]++;
+        const base = facing === 'back' ? 'Camera sau' : 'Camera trước';
+        const lens = /ultra/.test(l) ? 'góc siêu rộng' : /tele/.test(l) ? 'tele' : /macro/.test(l) ? 'macro' : /triple/.test(l) ? '3 ống kính' : /dual/.test(l) ? '2 ống kính' : '';
+        name = lens ? `${base} · ${lens}` : (/^(back|front) camera$/.test(l) ? `${base} (chính)` : `${base} ${n[facing]}`);
+      }
+      return { id: d.deviceId, name, raw: raw && raw !== name ? raw : '', facing };
+    });
+  }
+
+  function renderCamList() {
+    const list = $('#camList'); list.textContent = '';
+    const cams = describeCams(S.devices);
+    const res = video.videoWidth ? `${video.videoWidth}×${video.videoHeight}` : '';
+    const mkRow = (title, sub, checked, pref, extra) => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'cam-opt'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(checked));
+      b.dataset.pref = pref || '';
+      if (checked && S.lowRes) b.dataset.low = '1';
+      const t = document.createElement('b'); t.textContent = title;
+      const s = document.createElement('small'); s.textContent = sub;
+      if (checked && res) { s.textContent = (sub ? sub + ' · ' : '') + 'đang dùng ' + res; if (S.lowRes) { const em = document.createElement('em'); em.textContent = ' · độ phân giải thấp'; s.append(em); } }
+      const k = document.createElement('span'); k.className = 'tick'; k.textContent = '✓'; k.setAttribute('aria-hidden', 'true');
+      b.append(t, k, s); li.append(b); return li;
+    };
+    const defCam = cams.find((c) => c.id === S.defaultDeviceId);
+    list.append(mkRow('Mặc định', 'Camera sau do trình duyệt chọn' + (defCam ? ' · ' + defCam.name : ''), S.camPref === null, null));
+    for (const [label, f] of [['Camera sau', 'back'], ['Camera trước', 'front'], ['Camera khác', 'other']]) {
+      const items = cams.filter((c) => c.facing === f);
+      if (!items.length) continue;
+      const h = document.createElement('li'); h.className = 'cam-grp'; h.setAttribute('role', 'presentation'); h.textContent = label; list.append(h);
+      for (const c of items) {
+        const isDef = c.id === S.defaultDeviceId;
+        list.append(mkRow(c.name, [c.raw, isDef ? 'trùng camera mặc định' : ''].filter(Boolean).join(' · '), S.camPref !== null && c.id === S.camPref, isDef ? '' : c.id));
+      }
+    }
+  }
+  async function openCamSheet() {
+    if (S.busy || S.switching) return;
+    try { S.devices = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'videoinput'); } catch (e) { /* giữ danh sách cũ */ }
+    S.sheetOpen = true; renderCamList(); $('#camSheet').hidden = false;
+    const cur = $('#camList [aria-checked="true"]'); if (cur) cur.focus();
+  }
+  function closeCamSheet() { S.sheetOpen = false; $('#camSheet').hidden = true; }
+
+  async function switchCamera(pref) {
+    closeCamSheet();
+    if (S.switching || S.busy || pref === S.camPref) return;
+    const prev = S.camPref;
+    S.switching = true; S.scanning = false; clearTimeout(S.timer);
+    setMsg('Đang chuyển camera…', 'info', true); $('#sideBadge').hidden = true; setChips({});
+    let ok = false;
+    try { await startCamera(pref); S.camPref = pref; ok = true; }
+    catch (e) {
+      try { await startCamera(prev); S.camPref = prev; toast('Không mở được camera đó, đã giữ camera hiện tại.'); }
+      catch (e2) { S.switching = false; stopCamera(); return showError(e2); }
+    }
+    layout(); resetTracker(); setMsg(initialMsg(), 'info', true);
+    S.switching = false; S.scanning = true; loop();
+    if (ok) {
+      const cams = describeCams(S.devices), id = S.track.getSettings && S.track.getSettings().deviceId, c = cams.find((x) => x.id === id);
+      toast(pref === null ? 'Đã về camera mặc định' : 'Đang dùng: ' + (c ? c.name : 'camera đã chọn') + ` (${video.videoWidth}×${video.videoHeight})`);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -1124,7 +1259,7 @@ h1,h2,p{margin:0;text-wrap:balance}
     clearTimeout(S.timer);
     if (!S.scanning) return;
     const t0 = performance.now();
-    try { if (!S.busy) tick(); } catch (e) { console.error(e); }
+    try { if (!S.busy && !S.sheetOpen) tick(); } catch (e) { console.error(e); }
     S.ms = performance.now() - t0;
     S.timer = setTimeout(loop, Math.max(20, CFG.tickMs - S.ms));
   }
@@ -1212,6 +1347,7 @@ h1,h2,p{margin:0;text-wrap:balance}
 
   /** Quyết định có nhận mặt thẻ hiện tại hay không (so với mặt cần quét và ảnh mặt đã có). */
   function decideSide(cls, desc, now) {
+    const prevBlocked = S.blockedSince; S.blockedSince = 0; // chỉ giữ khi vẫn đang bị chặn vì sai mặt
     const exp = expectedSide();
     const oSide = exp ? other(exp) : (S.shots.front ? 'front' : S.shots.back ? 'back' : null);
     const oShot = oSide ? S.shots[oSide] : null;
@@ -1230,7 +1366,9 @@ h1,h2,p{margin:0;text-wrap:balance}
     if (det === exp) return { state: 'ok', side: exp, sim };
     // bộ nhận dạng nói khác với mặt cần quét
     if (oShot && oShot.assumed && sim < 0.4) return { state: 'ok', side: det, swap: true, sim };
-    return { state: 'blocked', side: det, msg: `Đây là ${SIDE[det]}. Hãy đưa ${SIDE[exp]} vào khung`, sim };
+    const since = prevBlocked || now; S.blockedSince = since;
+    const tip = now - since > 4000 ? ` Nhận nhầm? Chạm ô "${SIDE[det][0].toUpperCase() + SIDE[det].slice(1)}" phía trên để quét lại mặt đó.` : '';
+    return { state: 'blocked', side: det, msg: `Đây là ${SIDE[det]}. Hãy đưa ${SIDE[exp]} vào khung.${tip}`, sim };
   }
 
   function render(info, quadVp) {
@@ -1332,6 +1470,7 @@ h1,h2,p{margin:0;text-wrap:balance}
   }
 
   function afterCapture() {
+    if (S.mode === 'single' && !(S.shots.front && S.shots.back)) { S.mode = 'full'; S.target = null; } // chọn quét một mặt khi mặt kia còn thiếu → quét tiếp mặt còn thiếu
     const exp = expectedSide();
     if (S.mode === 'single' || !exp) { // đủ 2 mặt hoặc quét lại một mặt
       stopCamera(); renderReview(); show('review'); S.busy = false; return;
@@ -1352,7 +1491,8 @@ h1,h2,p{margin:0;text-wrap:balance}
     if (mode === 'full') { for (const k of ['front', 'back']) { if (S.shots[k]) URL.revokeObjectURL(S.shots[k].url); S.shots[k] = null; } S.confirmed = false; }
     show('scan'); resetTracker(); layout(); updateSteps();
     setMsg(initialMsg(), 'info', true); setChips({}); $('#sideBadge').hidden = true;
-    try { await startCamera(); }
+    closeCamSheet(); S.camPref = null;   // mỗi lần mở lại luôn ưu tiên camera mặc định
+    try { await startCamera(null); }
     catch (e) { stopCamera(); return showError(e); }
     layout();
     S.scanning = true; loop();
@@ -1484,12 +1624,22 @@ h1,h2,p{margin:0;text-wrap:balance}
     try { await S.track.applyConstraints({ advanced: [{ torch: on }] }); b.setAttribute('aria-pressed', String(on)); S.torch = on; }
     catch (e) { toast('Thiết bị không bật được đèn flash.'); }
   });
-  $('#btnSwitch').addEventListener('click', async () => {
-    if (S.devices.length < 2) return;
-    const next = S.devices[(S.devIdx + 1) % S.devices.length];
-    S.scanning = false; clearTimeout(S.timer);
-    try { await startCamera(next.deviceId); layout(); resetTracker(); S.scanning = true; loop(); } catch (e) { stopCamera(); showError(e); }
-  });
+  $('#btnSwitch').addEventListener('click', openCamSheet);
+  $('#camClose').addEventListener('click', closeCamSheet);
+  $('#camBack').addEventListener('click', closeCamSheet);
+  $('#camList').addEventListener('click', (ev) => { const b = ev.target.closest('.cam-opt'); if (b) switchCamera(b.dataset.pref ? b.dataset.pref : null); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.sheetOpen) closeCamSheet(); });
+
+  /** Chạm vào "Mặt trước"/"Mặt sau" trên thanh tiến độ để chọn mặt cần quét (kể cả quét lại mặt đã có, vd. khi bị nhận nhầm mặt). */
+  function retarget(side) {
+    if (S.busy || S.switching || S.screen !== 'scan') return;
+    S.mode = 'single'; S.target = side;
+    resetTracker(); updateSteps(); $('#sideBadge').hidden = true;
+    setMsg(initialMsg(), 'info', true); setChips({}); drawOverlay(null, 'idle');
+    toast('Quét ' + SIDE[side]);
+  }
+  $('#stepsBar').addEventListener('click', (ev) => { const li = ev.target.closest('li'); if (li) retarget(li.dataset.side); });
+  $('#stepsBar').addEventListener('keydown', (ev) => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const li = ev.target.closest('li'); if (li) { ev.preventDefault(); retarget(li.dataset.side); } });
   $('#shots').addEventListener('click', (ev) => {
     const art = ev.target.closest('.shot'); if (!art) return;
     const side = art.dataset.side, act = ev.target.closest('[data-act]');
@@ -1543,7 +1693,7 @@ h1,h2,p{margin:0;text-wrap:balance}
 
   const api = { version: '1.0.0', onConfirm: null, reset: fullReset, get result() { return { front: S.shots.front && S.shots.front.blob, back: S.shots.back && S.shots.back.blob, confirmed: S.confirmed }; } };
   window.CCCDScanner = api;
-  if (DEBUG) api._debug = { S, CFG, guideInVideo, layout, HINT };
+  if (DEBUG) api._debug = { S, CFG, guideInVideo, layout, HINT, switchCamera, describeCams, openCamSheet, retarget };
   show('intro');
 })();
 
