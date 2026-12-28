@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quét CCCD</title>
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="Công cụ quét hai mặt căn cước công dân Việt Nam bằng camera điện thoại hoặc máy tính. Người dùng đưa thẻ vào khung, trang tự nhận mặt trước hoặc mặt sau, kiểm tra độ nét và ánh sáng rồi tự chụp, cắt đúng phần thẻ. Sau đó xem lại, xác nhận hoặc quét lại, và tải ảnh về. Giao diện tối, dùng một tay trên điện thoại, giống màn quét giấy tờ khi xác thực danh tính.">
+<meta name="theme-color" content="#0b1317">
+<meta name="color-scheme" content="dark">
+<style>
+/* Design tokens dùng chung với các tool khác trong dự án (xanh = đạt, vàng = cần chỉnh, đỏ = lỗi, xám = chưa xét).
+   Bố cục: mỗi màn hình là một lớp cố định; màn quét là camera toàn màn hình với HUD trên và dưới. */
+:root{
+  --bg:#0b1317; --bg-2:#101b21; --card:#15222a; --card-2:#1b2c36;
+  --line:rgba(255,255,255,.09); --line-2:rgba(255,255,255,.16);
+  --ink:#f2f7f9; --ink-2:#b7c5cc; --muted:#8497a1;
+  --teal:#19c3bf; --teal-600:#0fa5a1; --teal-soft:rgba(25,195,191,.16); --orange:#f89621;
+  --ok:#35d07f; --warn:#ffc93c; --bad:#ff5a5f; --idle:#9aa8b0;
+  --glass:rgba(10,18,23,.66); --glass-strong:rgba(10,18,23,.88); --glass-line:rgba(255,255,255,.14);
+  --r-lg:18px; --r-md:14px; --r-sm:10px;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);-webkit-text-size-adjust:100%}
+body{overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+h1,h2,p{margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* ---------- khung màn hình ---------- */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.page{overflow-y:auto;padding:calc(var(--safe-t) + 20px) max(20px,var(--safe-r)) calc(var(--safe-b) + 20px) max(20px,var(--safe-l));-webkit-overflow-scrolling:touch}
+.page>*{width:100%;max-width:520px;margin-inline:auto}
+.btn{min-height:52px;padding:0 20px;border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--card-2);font-weight:600;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform .08s,background .15s}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--teal);border-color:transparent;color:#04201f}
+.btn.primary:active{background:var(--teal-600)}
+.btn.sm{min-height:44px;padding:0 14px;font-size:15px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn svg,.icon-btn svg{width:20px;height:20px;flex:none}
+.link{background:none;border:0;color:var(--teal);font-weight:600;padding:10px 6px;cursor:pointer;min-height:44px}
+.btn:focus-visible,.link:focus-visible,.icon-btn:focus-visible,.thumb:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.icon-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--glass-line);background:var(--glass);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.icon-btn[aria-pressed="true"]{background:var(--warn);color:#241a00;border-color:transparent}
+
+/* ---------- màn giới thiệu ---------- */
+#screen-intro .page-inner{display:flex;flex-direction:column;gap:22px;min-height:100%}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink-2);font-size:14px;font-weight:600;letter-spacing:.02em}
+.brand i{width:10px;height:10px;border-radius:3px;background:var(--teal)}
+.intro-title{font-size:30px;line-height:1.15;font-weight:750;letter-spacing:-.01em}
+.intro-sub{color:var(--ink-2);margin-top:8px}
+.demo{display:grid;grid-template-columns:1fr 28px 1fr;align-items:center;gap:6px;padding:18px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg)}
+.demo figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);font-weight:600}
+.demo svg{width:100%;height:auto;max-width:170px}
+.demo .arrow{color:var(--teal);justify-self:center}
+.steps-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;counter-reset:s}
+.steps-list li{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;color:var(--ink-2)}
+.steps-list li::before{counter-increment:s;content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--teal-soft);color:var(--teal);font-weight:700;display:grid;place-items:center}
+.steps-list b{color:var(--ink)}
+.tips{display:grid;gap:8px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);font-size:14.5px;color:var(--ink-2)}
+.tips h2{font-size:14px;color:var(--ink);letter-spacing:.02em}
+.tips ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.privacy{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted)}
+.privacy svg{width:18px;height:18px;flex:none;color:var(--ok);margin-top:1px}
+.banner{padding:12px 14px;border-radius:var(--r-md);background:rgba(255,201,60,.12);border:1px solid rgba(255,201,60,.4);color:#ffe29a;font-size:14.5px}
+.banner b{color:var(--warn)}
+.intro-actions{margin-top:auto;display:grid;gap:10px;padding-top:6px}
+
+/* ---------- màn quét ---------- */
+.scan{background:#000}
+.stage{position:absolute;inset:0;overflow:hidden;background:#000}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(var(--safe-t) + 10px) max(12px,var(--safe-r)) 10px max(12px,var(--safe-l));background:linear-gradient(#000a,#0000)}
+.tools{display:flex;gap:8px;min-width:44px;justify-content:flex-end}
+.steps{list-style:none;margin:0;padding:4px;display:flex;gap:4px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.steps li{display:flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;font-size:13.5px;font-weight:650;color:var(--ink-2);white-space:nowrap}
+.steps li i{width:18px;height:18px;border-radius:50%;border:2px solid var(--idle);display:grid;place-items:center;font-style:normal;font-size:11px}
+.steps li[data-st="active"]{background:var(--teal-soft);color:var(--ink)}
+.steps li[data-st="active"] i{border-color:var(--teal)}
+.steps li[data-st="done"]{color:var(--ink)}
+.steps li[data-st="done"] i{background:var(--ok);border-color:var(--ok);color:#052a15}
+.side-badge{position:absolute;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:750;letter-spacing:.06em;background:var(--glass-strong);border:1px solid var(--glass-line);white-space:nowrap}
+.side-badge[data-st="ok"]{color:var(--ok);border-color:rgba(53,208,127,.5)}
+.side-badge[data-st="warn"]{color:var(--warn);border-color:rgba(255,201,60,.5)}
+.hud-bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:12px;padding:30px max(14px,var(--safe-r)) calc(var(--safe-b) + 14px) max(14px,var(--safe-l));background:linear-gradient(#0000,#000b 40%)}
+.msg{align-self:center;max-width:min(100%,460px);width:100%;position:relative;overflow:hidden;padding:13px 16px 15px;border-radius:var(--r-md);background:var(--glass-strong);border:1px solid var(--glass-line);text-align:center;font-weight:650;font-size:16.5px;line-height:1.3}
+.msg[data-tone="warn"]{border-color:rgba(255,201,60,.55);color:#ffe9ae}
+.msg[data-tone="ok"]{border-color:rgba(53,208,127,.6);color:#bff5d6}
+.hold{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.1)}
+.hold b{display:block;height:100%;width:0;background:var(--ok);transition:width .12s linear}
+.chips{list-style:none;margin:0 auto;padding:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chips li{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-line);font-size:13px;font-weight:600;color:var(--ink-2)}
+.chips li i{width:9px;height:9px;border-radius:50%;background:var(--idle)}
+.chips li[data-s="ok"]{color:var(--ink)}
+.chips li[data-s="ok"] i{background:var(--ok);box-shadow:0 0 0 3px rgba(53,208,127,.2)}
+.chips li[data-s="warn"] i{background:var(--warn);box-shadow:0 0 0 3px rgba(255,201,60,.2)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+.pop{position:absolute;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;animation:pop .32s ease-out}
+.pop img{width:100%;border-radius:10px;box-shadow:0 12px 40px #000a;border:2px solid var(--ok)}
+.pop b{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--ok);color:#052a15;font-size:15px}
+.pop b svg{width:18px;height:18px}
+@keyframes pop{0%{transform:scale(.92);opacity:0}100%{transform:scale(1);opacity:1}}
+.dbg{position:absolute;left:8px;top:calc(var(--safe-t) + 64px);max-width:62%;margin:0;padding:6px 8px;border-radius:8px;background:#000a;color:#9fe8c7;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+@media (max-height:520px){
+  .hud-bottom{padding-top:14px;gap:8px}.chips{display:none}.msg{padding:9px 12px 11px;font-size:15px}.steps li{padding:5px 10px}
+}
+
+/* ---------- xem lại & hoàn tất ---------- */
+.page-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:6px 0 4px}
+.ok-badge{width:60px;height:60px;border-radius:50%;background:rgba(53,208,127,.16);color:var(--ok);display:grid;place-items:center;animation:pop .4s ease-out}
+.ok-badge svg{width:32px;height:32px}
+.page-head h1{font-size:25px;font-weight:750}
+.page-head p{color:var(--ink-2);font-size:15px}
+.shots{display:grid;gap:14px;margin-top:14px}
+.shot{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px;display:grid;gap:10px}
+.shot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:750;letter-spacing:.06em}
+.tag{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:650;letter-spacing:0;background:var(--teal-soft);color:var(--teal)}
+.tag.warn{background:rgba(255,201,60,.14);color:var(--warn)}
+.thumb{display:block;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;background:#000;cursor:zoom-in;aspect-ratio:85.6/53.98}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.shot-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px}
+.shot-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.swap{display:flex;justify-content:center;margin-top:4px}
+.page-actions{display:grid;grid-template-columns:1fr 1.3fr;gap:10px;margin-top:16px;padding-bottom:4px}
+.done-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.done-thumbs img{display:block;width:100%;aspect-ratio:85.6/53.98;object-fit:cover;border-radius:10px;border:1px solid var(--line-2)}
+.done-actions{display:grid;gap:10px;margin-top:18px}
+.done-actions .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{margin-top:14px;text-align:center;color:var(--muted);font-size:13.5px}
+#screen-error .page-inner{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;justify-content:center;min-height:100%}
+#screen-error h1{font-size:23px}
+#screen-error p{color:var(--ink-2);max-width:34ch}
+#screen-error ul{margin:0;padding-left:18px;text-align:left;color:var(--ink-2);display:grid;gap:4px;font-size:14.5px}
+.err-ico{width:60px;height:60px;border-radius:50%;background:rgba(255,90,95,.14);color:var(--bad);display:grid;place-items:center}
+.err-ico svg{width:30px;height:30px}
+.lightbox{position:fixed;inset:0;z-index:20;background:#000e;display:grid;place-items:center;padding:calc(var(--safe-t) + 16px) 12px calc(var(--safe-b) + 16px);cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 24px);transform:translate(-50%,20px);max-width:min(92vw,420px);padding:11px 16px;border-radius:12px;background:var(--glass-strong);border:1px solid var(--glass-line);font-size:14.5px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<!-- ======================= 1. GIỚI THIỆU ======================= -->
+<section id="screen-intro" class="screen page">
+  <div class="page-inner">
+    <div class="brand"><i></i>Quét căn cước công dân</div>
+    <div>
+      <h1 class="intro-title">Quét 2 mặt CCCD trong vài giây</h1>
+      <p class="intro-sub">Đưa thẻ vào khung. Trang tự nhận mặt trước hoặc mặt sau, kiểm tra độ nét và ánh sáng rồi tự chụp đúng phần thẻ.</p>
+    </div>
+
+    <div id="envBanner" class="banner" hidden></div>
+
+    <div class="demo" aria-hidden="true">
+      <figure>
+        <svg viewBox="0 0 160 101" fill="none"><rect x="1.5" y="1.5" width="157" height="98" rx="8" fill="#1b2c36" stroke="#19c3bf" stroke-width="3"/><rect x="13" y="30" width="42" height="52" rx="4" fill="#0f1c22" stroke="#4a6573" stroke-width="2"/><circle cx="34" cy="48" r="9" fill="#4a6573"/><path d="M19 80c2-12 10-17 15-17s13 5 15 17z" fill="#4a6573"/><rect x="66" y="14" width="80" height="5" rx="2.5" fill="#6d8795"/><rect x="66" y="34" width="62" height="5" rx="2.5" fill="#4a6573"/><rect x="66" y="48" width="74" height="5" rx="2.5" fill="#4a6573"/><rect x="66" y="62" width="54" height="5" rx="2.5" fill="#4a6573"/><rect x="66" y="76" width="70" height="5" rx="2.5" fill="#4a6573"/></svg>
+        Mặt trước
+      </figure>
+      <svg class="arrow" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      <figure>
+        <svg viewBox="0 0 160 101" fill="none"><rect x="1.5" y="1.5" width="157" height="98" rx="8" fill="#1b2c36" stroke="#19c3bf" stroke-width="3"/><rect x="13" y="14" width="86" height="5" rx="2.5" fill="#6d8795"/><rect x="13" y="28" width="64" height="5" rx="2.5" fill="#4a6573"/><circle cx="124" cy="40" r="15" stroke="#4a6573" stroke-width="3"/><rect x="13" y="62" width="134" height="5" rx="2.5" fill="#6d8795"/><rect x="13" y="75" width="134" height="5" rx="2.5" fill="#6d8795"/><rect x="13" y="88" width="134" height="5" rx="2.5" fill="#6d8795"/></svg>
+        Mặt sau
+      </figure>
+    </div>
+
+    <ol class="steps-list">
+      <li><span><b>Đặt thẻ nằm ngang</b> vào khung, thẻ vừa khít bốn góc.</span></li>
+      <li><span><b>Giữ yên máy</b>. Khi thẻ khớp khung và đủ nét, trang tự chụp.</span></li>
+      <li><span><b>Lật mặt còn lại</b> và làm tương tự, sau đó xem lại và xác nhận.</span></li>
+    </ol>
+
+    <div class="tips">
+      <h2>ĐỂ ẢNH ĐẠT NGAY LẦN ĐẦU</h2>
+      <ul>
+        <li>Đặt thẻ trên nền phẳng, màu tối hoặc khác màu thẻ.</li>
+        <li>Ánh sáng đều, không để đèn hoặc cửa sổ chiếu thẳng vào mặt thẻ.</li>
+        <li>Cầm điện thoại song song với thẻ, không che các góc.</li>
+      </ul>
+    </div>
+
+    <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5L15.5 10"/></svg><span>Ảnh được xử lý ngay trên thiết bị của bạn và không tải lên máy chủ nào.</span></p>
+
+    <div class="intro-actions">
+      <button class="btn primary" id="btnStart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>Bắt đầu quét</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 2. QUÉT ======================= -->
+<section id="screen-scan" class="screen scan" hidden>
+  <div class="stage" id="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div class="side-badge" id="sideBadge" hidden></div>
+    <div class="flash" id="flash"></div>
+    <div class="pop" id="pop" hidden><img id="popImg" alt=""><b id="popTxt"></b></div>
+    <pre class="dbg" id="dbg" hidden></pre>
+  </div>
+  <header class="hud-top" id="hudTop">
+    <button class="icon-btn" id="btnClose" aria-label="Thoát khỏi màn quét"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <ol class="steps" id="stepsBar" aria-label="Tiến độ quét">
+      <li data-side="front" data-st="active"><i>1</i>Mặt trước</li>
+      <li data-side="back" data-st="idle"><i>2</i>Mặt sau</li>
+    </ol>
+    <div class="tools">
+      <button class="icon-btn" id="btnTorch" aria-label="Bật đèn flash" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg></button>
+      <button class="icon-btn" id="btnSwitch" aria-label="Đổi camera" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M20 16v3h-3"/><path d="M5 9a8 8 0 0 1 13-3M19 15a8 8 0 0 1-13 3"/></svg></button>
+    </div>
+  </header>
+  <footer class="hud-bottom" id="hudBottom">
+    <div class="msg" id="msg" data-tone="info" role="status" aria-live="polite"><span id="msgText">Đặt mặt trước CCCD vào khung</span><i class="hold"><b id="holdBar"></b></i></div>
+    <ul class="chips" id="chips" aria-label="Kiểm tra tự động">
+      <li data-k="pos" data-s="idle"><i></i>Vị trí</li>
+      <li data-k="side" data-s="idle"><i></i>Mặt thẻ</li>
+      <li data-k="sharp" data-s="idle"><i></i>Độ nét</li>
+      <li data-k="light" data-s="idle"><i></i>Ánh sáng</li>
+    </ul>
+  </footer>
+</section>
+
+<!-- ======================= 3. XEM LẠI ======================= -->
+<section id="screen-review" class="screen page" hidden>
+  <header class="page-head">
+    <div class="ok-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1>Quét thành công 2 mặt</h1>
+    <p>Chạm vào ảnh để phóng to. Kiểm tra chữ rõ, đủ bốn góc và không bị lóa.</p>
+  </header>
+  <div class="shots" id="shots"></div>
+  <div class="swap"><button class="link" id="btnSwap">Nhận nhầm mặt? Đổi chỗ hai ảnh</button></div>
+  <div class="page-actions">
+    <button class="btn" id="btnRescanAll">Quét lại tất cả</button>
+    <button class="btn primary" id="btnConfirm">Xác nhận</button>
+  </div>
+</section>
+
+<!-- ======================= 4. HOÀN TẤT ======================= -->
+<section id="screen-done" class="screen page" hidden>
+  <header class="page-head">
+    <div class="ok-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h1>Đã xác nhận</h1>
+    <p>Hai ảnh CCCD đã sẵn sàng để tải về.</p>
+  </header>
+  <div class="done-thumbs" id="doneThumbs"></div>
+  <div class="done-actions">
+    <button class="btn primary" id="btnZip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Tải cả hai ảnh (.zip)</button>
+    <div class="row">
+      <button class="btn" id="btnDlFront">Tải mặt trước</button>
+      <button class="btn" id="btnDlBack">Tải mặt sau</button>
+    </div>
+    <button class="btn" id="btnShare" hidden>Chia sẻ hoặc lưu vào Ảnh</button>
+    <button class="link" id="btnNew">Quét thẻ khác</button>
+  </div>
+  <p class="note">Ảnh chỉ nằm trên thiết bị này cho đến khi bạn đóng trang.</p>
+</section>
+
+<!-- ======================= LỖI ======================= -->
+<section id="screen-error" class="screen page" hidden>
+  <div class="page-inner">
+    <div class="err-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+    <h1 id="errTitle">Không mở được camera</h1>
+    <p id="errText"></p>
+    <ul id="errList"></ul>
+    <button class="btn primary" id="btnRetry" style="width:100%;max-width:360px">Thử lại</button>
+    <button class="link" id="btnBackIntro">Về trang đầu</button>
+  </div>
+</section>
+
+<div class="lightbox" id="lightbox" hidden><img id="lightImg" alt="Ảnh phóng to"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">Trang cần bật JavaScript để quét CCCD.</p></noscript>
+
+<script id="cccd-core">
+/*! cccd-core.js – xử lý ảnh thuần JS cho quét CCCD. Không phụ thuộc thư viện ngoài.
+ *
+ * Quy ước ảnh:  img = { data: Uint8ClampedArray (RGBA), w, h }
+ * Toạ độ pixel: số nguyên = tâm pixel (khớp với sampleRGB).
+ * Quad:         [TL, TR, BR, BL], mỗi điểm {x, y}, thứ tự thuận chiều kim đồng hồ (trục y hướng xuống).
+ *
+ * Các ngưỡng (DEFAULTS) là heuristic, cần hiệu chỉnh thêm bằng ảnh thật theo thiết bị.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.CCCDCore = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const CARD_ASPECT = 85.6 / 53.98; // ID-1: 85,60 × 53,98 mm
+  const CARD_RADIUS = 3.18 / 85.6;  // bán kính bo góc / chiều rộng thẻ
+
+  const DEFAULTS = {
+    detect: {
+      rays: 18, tMin: 0.15, tMax: 0.85,
+      bandIn: 0.17, bandOut: 0.10,      // dải tìm cạnh quanh khung (tỉ lệ theo cạnh tương ứng)
+      tEdge: 14,                        // ngưỡng gradient (0..255) cho cạnh thẻ
+      tCard: 46,                        // sai lệch màu tối đa của "mặt trong" so với màu nền thẻ
+      maxCands: 3, tol: 2.2, slopeMax: 0.36,
+      minInlierRatio: 0.5, minInliers: 5,
+      outerPref: 0.7,                   // ưu tiên đường ngoài cùng nếu điểm ≥ 70% đường tốt nhất
+      aspectTol: 0.10
+    },
+    align: { scaleMin: 0.93, scaleMax: 1.07, centerX: 0.03, centerY: 0.04, cornerTol: 0.05, perspTol: 0.07 },
+    quality: {
+      minSharp: 0.54,                   // tỉ lệ gradient mất đi khi làm mờ thêm (nét ≈ 0.64, mờ σ≥1.2 ≈ 0.48)
+      minLV: 50,                        // sàn phương sai Laplacian: bắt ảnh quá phẳng/thiếu chi tiết
+      darkMedian: 105, darkP98: 150,
+      brightMedian: 238, brightBlown: 0.30,   // cháy sáng toàn ảnh
+      blownMax: 0.03, glareBlocksMax: 3, glareFrac: 0.35, // lóa cục bộ
+      minContrast: 55
+    },
+    classify: {
+      skinMin: 0.5, inkMin: 0.5,         // ngưỡng điểm bằng chứng (0..1)
+      inkDelta: 16
+    }
+  };
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  const merge = (base, over) => {
+    const o = {};
+    for (const k in base) o[k] = base[k];
+    if (over) for (const k in over) o[k] = over[k];
+    return o;
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Lấy mẫu & màu                                                       */
+  /* ------------------------------------------------------------------ */
+  function sampleRGB(img, x, y, o) {
+    const w = img.w, h = img.h;
+    if (x < 0 || y < 0 || x > w - 1 || y > h - 1) return false;
+    const x0 = x | 0, y0 = y | 0;
+    const x1 = x0 + 1 < w ? x0 + 1 : x0, y1 = y0 + 1 < h ? y0 + 1 : y0;
+    const fx = x - x0, fy = y - y0, d = img.data;
+    const i00 = (y0 * w + x0) * 4, i10 = (y0 * w + x1) * 4, i01 = (y1 * w + x0) * 4, i11 = (y1 * w + x1) * 4;
+    const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+    o[0] = d[i00] * w00 + d[i10] * w10 + d[i01] * w01 + d[i11] * w11;
+    o[1] = d[i00 + 1] * w00 + d[i10 + 1] * w10 + d[i01 + 1] * w01 + d[i11 + 1] * w11;
+    o[2] = d[i00 + 2] * w00 + d[i10 + 2] * w10 + d[i01 + 2] * w01 + d[i11 + 2] * w11;
+    return true;
+  }
+
+  /** Màu trung vị (R,G,B) của một vùng chữ nhật. */
+  function medianRGB(img, x0, y0, x1, y1, step) {
+    step = step || 2;
+    x0 = clamp(Math.round(x0), 0, img.w - 1); x1 = clamp(Math.round(x1), 1, img.w);
+    y0 = clamp(Math.round(y0), 0, img.h - 1); y1 = clamp(Math.round(y1), 1, img.h);
+    const hr = new Uint32Array(256), hg = new Uint32Array(256), hb = new Uint32Array(256);
+    let n = 0;
+    for (let y = y0; y < y1; y += step) {
+      for (let x = x0; x < x1; x += step) {
+        const i = (y * img.w + x) * 4;
+        hr[img.data[i]]++; hg[img.data[i + 1]]++; hb[img.data[i + 2]]++; n++;
+      }
+    }
+    const med = (hh) => { let acc = 0, half = n / 2; for (let v = 0; v < 256; v++) { acc += hh[v]; if (acc >= half) return v; } return 128; };
+    return n ? { r: med(hr), g: med(hg), b: med(hb) } : { r: 128, g: 128, b: 128 };
+  }
+
+  const colorDist = (a, b) => (Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b)) / 3;
+
+  /* ------------------------------------------------------------------ */
+  /* Dò cạnh theo tia                                                    */
+  /* ------------------------------------------------------------------ */
+  function rayProfile(img, bx, by, nx, ny, tx, ty, sMin, sMax, step) {
+    const n = Math.floor((sMax - sMin) / step) + 1;
+    const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), ok = new Uint8Array(n);
+    const tmp = [0, 0, 0], tt = step * 1.5;
+    for (let i = 0; i < n; i++) {
+      const s = sMin + i * step, px = bx + nx * s, py = by + ny * s;
+      let r = 0, g = 0, b = 0, cnt = 0;
+      for (let m = -1; m <= 1; m++) {
+        if (sampleRGB(img, px + tx * tt * m, py + ty * tt * m, tmp)) { r += tmp[0]; g += tmp[1]; b += tmp[2]; cnt++; }
+      }
+      if (cnt === 3) { R[i] = r / 3; G[i] = g / 3; B[i] = b / 3; ok[i] = 1; }
+    }
+    return { n, R, G, B, ok, sMin, step };
+  }
+
+  function meanWin(P, i0, i1) {
+    i0 = Math.max(0, i0); i1 = Math.min(P.n - 1, i1);
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = i0; i <= i1; i++) if (P.ok[i]) { r += P.R[i]; g += P.G[i]; b += P.B[i]; n++; }
+    return n ? { r: r / n, g: g / n, b: b / n, n } : null;
+  }
+
+  /** Ứng viên cạnh trên một tia: cực đại gradient màu + "mặt trong có màu nền thẻ". */
+  function candidatesOnRay(P, cc, o) {
+    const n = P.n, g = new Float32Array(n);
+    for (let i = 2; i < n - 2; i++) {
+      if (P.ok[i - 2] && P.ok[i + 2]) {
+        g[i] = (Math.abs(P.R[i + 2] - P.R[i - 2]) + Math.abs(P.G[i + 2] - P.G[i - 2]) + Math.abs(P.B[i + 2] - P.B[i - 2])) / 3;
+      }
+    }
+    const found = [];
+    for (let i = 3; i < n - 3; i++) {
+      const v = g[i];
+      if (v < o.tEdge || v < g[i - 1] || v <= g[i + 1]) continue;
+      const inn = meanWin(P, i + 3, i + 9);
+      if (!inn || inn.n < 4) continue;
+      if (colorDist(inn, cc) > o.tCard) continue;
+      const out = meanWin(P, i - 9, i - 3);
+      if (out && out.n >= 3 && colorDist(inn, out) < 0.7 * o.tEdge) continue;
+      found.push({ i, str: v });
+    }
+    found.sort((a, b) => b.str - a.str);
+    const kept = [];
+    for (const c of found) {
+      if (kept.length >= o.maxCands) break;
+      if (kept.every((k) => Math.abs(k.i - c.i) >= 4)) kept.push(c);
+    }
+    // Định vị dưới điểm ảnh bằng trọng tâm của |đạo hàm trung tâm| quanh đỉnh. Với cạnh rất sắc, g (cửa sổ ±2)
+    // có "bình nguyên" 3–4 mẫu nên vị trí đỉnh bị nhiễu quyết định ngẫu nhiên (±1.5 px); trọng tâm thì ổn định.
+    const d1 = (j) => {
+      if (j < 1 || j >= n - 1 || !P.ok[j - 1] || !P.ok[j + 1]) return 0;
+      return (Math.abs(P.R[j + 1] - P.R[j - 1]) + Math.abs(P.G[j + 1] - P.G[j - 1]) + Math.abs(P.B[j + 1] - P.B[j - 1])) / 3;
+    };
+    return kept.map((c) => {
+      let m = 0;
+      for (let j = c.i - 3; j <= c.i + 3; j++) m = Math.max(m, d1(j));
+      let sw = 0, sx = 0;
+      for (let j = c.i - 3; j <= c.i + 3; j++) { const w = Math.max(0, d1(j) - 0.35 * m); sw += w; sx += w * j; }
+      const pos = sw > 0 ? sx / sw : c.i;
+      return { s: P.sMin + pos * P.step, str: g[c.i] };
+    });
+  }
+
+  function buildRays(img, side, cc, o, step) {
+    const dx = side.Q.x - side.P.x, dy = side.Q.y - side.P.y, len = Math.hypot(dx, dy);
+    const tx = dx / len, ty = dy / len, nx = -ty, ny = tx;
+    const rays = [];
+    for (let k = 0; k < o.rays; k++) {
+      const t = o.tMin + (o.tMax - o.tMin) * k / (o.rays - 1);
+      const bx = side.P.x + dx * t, by = side.P.y + dy * t;
+      const prof = rayProfile(img, bx, by, nx, ny, tx, ty, -side.sOut, side.sIn, step);
+      const cands = candidatesOnRay(prof, cc, o).map((c) => ({ x: bx + nx * c.s, y: by + ny * c.s, str: c.str }));
+      rays.push({ cands });
+    }
+    return rays;
+  }
+
+  const candW = (str) => 0.3 + 0.7 * Math.min(str, 60) / 60;
+
+  /** Khớp đường thẳng v = a + b·u cho một cạnh (duyệt toàn bộ cặp tia, chọn đường ngoài cùng trong nhóm điểm cao). */
+  function fitSide(rays, horizontal, nomSlope, slopeTol, inwardSign, tol, o) {
+    const R = [];
+    for (const r of rays) {
+      const c = r.cands.map((p) => ({ u: horizontal ? p.x : p.y, v: horizontal ? p.y : p.x, w: candW(p.str) }));
+      if (c.length) R.push(c);
+    }
+    if (R.length < o.minInliers) return null;
+    let umin = Infinity, umax = -Infinity, usum = 0, ucnt = 0;
+    for (const c of R) for (const p of c) { umin = Math.min(umin, p.u); umax = Math.max(umax, p.u); usum += p.u; ucnt++; }
+    const spanMin = (umax - umin) * 0.3, umid = usum / ucnt;
+    const hyps = []; let best = 0;
+    for (let i = 0; i < R.length; i++) {
+      for (let j = i + 1; j < R.length; j++) {
+        for (const ci of R[i]) for (const cj of R[j]) {
+          const du = cj.u - ci.u;
+          if (Math.abs(du) < spanMin) continue;
+          const b = (cj.v - ci.v) / du;
+          if (Math.abs(b - nomSlope) > slopeTol) continue;
+          const a = ci.v - b * ci.u;
+          let score = 0;
+          for (const rr of R) {
+            let m = Infinity, w = 0;
+            for (const p of rr) { const e = Math.abs(p.v - (a + b * p.u)); if (e < m) { m = e; w = p.w; } }
+            if (m <= tol) score += w;
+          }
+          hyps.push({ a, b, score });
+          if (score > best) best = score;
+        }
+      }
+    }
+    if (!hyps.length) return null;
+    let pick = null, pickOut = -Infinity;
+    for (const h of hyps) {
+      if (h.score < o.outerPref * best) continue;
+      const outward = -inwardSign * (h.a + h.b * umid);
+      if (outward > pickOut + 1e-9 || (Math.abs(outward - pickOut) < 1e-9 && h.score > pick.score)) { pick = h; pickOut = outward; }
+    }
+    // tinh chỉnh bằng bình phương tối thiểu có trọng số
+    let a = pick.a, b = pick.b, used = [];
+    for (let pass = 0; pass < 3; pass++) {
+      const t = pass === 0 ? tol : tol * 0.7;
+      used = [];
+      for (const rr of R) {
+        let m = Infinity, bp = null;
+        for (const p of rr) { const e = Math.abs(p.v - (a + b * p.u)); if (e < m) { m = e; bp = p; } }
+        if (bp && m <= t) used.push(bp);
+      }
+      if (used.length < 3) break;
+      let sw = 0, su = 0, sv = 0, suu = 0, suv = 0;
+      for (const p of used) { sw += p.w; su += p.w * p.u; sv += p.w * p.v; suu += p.w * p.u * p.u; suv += p.w * p.u * p.v; }
+      const den = sw * suu - su * su;
+      if (Math.abs(den) < 1e-9) break;
+      b = (sw * suv - su * sv) / den; a = (sv - b * su) / sw;
+    }
+    let se = 0;
+    for (const p of used) { const e = p.v - (a + b * p.u); se += e * e; }
+    return { a, b, horizontal, inliers: used.length, total: rays.length, rms: used.length ? Math.sqrt(se / used.length) : 99 };
+  }
+
+  function intersect(hl, vl) { // hl: y = a1 + b1 x ; vl: x = a2 + b2 y
+    const den = 1 - hl.b * vl.b;
+    const x = (vl.a + vl.b * hl.a) / den;
+    return { x, y: hl.a + hl.b * x };
+  }
+
+  function quadMetrics(q) {
+    const top = dist(q[0], q[1]), right = dist(q[1], q[2]), bottom = dist(q[2], q[3]), left = dist(q[3], q[0]);
+    const ang = (p, a, b) => {
+      const v1x = a.x - p.x, v1y = a.y - p.y, v2x = b.x - p.x, v2y = b.y - p.y;
+      return Math.acos(clamp((v1x * v2x + v1y * v2y) / (Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y) || 1), -1, 1)) * 180 / Math.PI;
+    };
+    const angles = [ang(q[0], q[1], q[3]), ang(q[1], q[2], q[0]), ang(q[2], q[3], q[1]), ang(q[3], q[0], q[2])];
+    let convex = true, sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+      const cr = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      if (!sign) sign = Math.sign(cr); else if (Math.sign(cr) !== sign) convex = false;
+    }
+    return { top, right, bottom, left, aspect: (top + bottom) / (left + right || 1), angles, convex };
+  }
+
+  function sidesFromQuad(q, bandIn, bandOut) {
+    return [
+      { name: 'top', P: q[0], Q: q[1], sIn: bandIn, sOut: bandOut, inwardSign: 1, horizontal: true },
+      { name: 'right', P: q[1], Q: q[2], sIn: bandIn, sOut: bandOut, inwardSign: -1, horizontal: false },
+      { name: 'bottom', P: q[2], Q: q[3], sIn: bandIn, sOut: bandOut, inwardSign: -1, horizontal: true },
+      { name: 'left', P: q[3], Q: q[0], sIn: bandIn, sOut: bandOut, inwardSign: 1, horizontal: false }
+    ];
+  }
+
+  function fitAllSides(img, sides, cc, o, step, slopeTolFn) {
+    const fits = {};
+    for (const s of sides) {
+      const rays = buildRays(img, s, cc, o, step);
+      const dx = s.Q.x - s.P.x, dy = s.Q.y - s.P.y;
+      const nom = s.horizontal ? dy / dx : dx / dy;
+      const f = fitSide(rays, s.horizontal, nom, slopeTolFn(s), s.inwardSign, o.tol * step, o);
+      if (!f) return { ok: false, reason: 'edges:' + s.name, fits };
+      fits[s.name] = f;
+      if (f.inliers < o.minInliers || f.inliers / f.total < o.minInlierRatio) return { ok: false, reason: 'weak:' + s.name, fits };
+    }
+    const quad = [intersect(fits.top, fits.left), intersect(fits.top, fits.right), intersect(fits.bottom, fits.right), intersect(fits.bottom, fits.left)];
+    return { ok: true, quad, fits };
+  }
+
+  /**
+   * Giai đoạn 1: dò 4 cạnh thẻ quanh khung hướng dẫn.
+   * @param guide {x,y,w,h} khung hướng dẫn trong toạ độ ảnh
+   * @param cc    màu nền thẻ ước lượng {r,g,b}
+   */
+  function detectQuad(img, guide, cc, opt) {
+    const o = merge(DEFAULTS.detect, opt);
+    const g = guide;
+    const q0 = [{ x: g.x, y: g.y }, { x: g.x + g.w, y: g.y }, { x: g.x + g.w, y: g.y + g.h }, { x: g.x, y: g.y + g.h }];
+    const sides = sidesFromQuad(q0, 0, 0);
+    sides[0].sIn = o.bandIn * g.h; sides[0].sOut = o.bandOut * g.h;
+    sides[2].sIn = o.bandIn * g.h; sides[2].sOut = o.bandOut * g.h;
+    sides[1].sIn = o.bandIn * g.w; sides[1].sOut = o.bandOut * g.w;
+    sides[3].sIn = o.bandIn * g.w; sides[3].sOut = o.bandOut * g.w;
+    const r = fitAllSides(img, sides, cc, o, 1, () => o.slopeMax);
+    if (!r.ok) return r;
+    const m = quadMetrics(r.quad);
+    r.metrics = m;
+    if (!m.convex) return { ok: false, reason: 'shape:convex', fits: r.fits, quad: r.quad, metrics: m };
+    if (m.angles.some((a) => Math.abs(a - 90) > 14)) return { ok: false, reason: 'shape:angle', fits: r.fits, quad: r.quad, metrics: m };
+    if (Math.abs(m.aspect / CARD_ASPECT - 1) > o.aspectTol) return { ok: false, reason: 'shape:aspect', fits: r.fits, quad: r.quad, metrics: m };
+    return r;
+  }
+
+  /** Giai đoạn 2: tinh chỉnh 4 cạnh trên ảnh độ phân giải gốc, trong dải hẹp quanh quad đã biết. */
+  function refineQuad(img, quad, cc, opt) {
+    const o = merge(DEFAULTS.detect, opt);
+    o.rays = (opt && opt.rays) || 36; o.tMin = 0.1; o.tMax = 0.9; o.maxCands = 3; o.outerPref = 0.8;
+    const m0 = quadMetrics(quad);
+    const wNative = (m0.top + m0.bottom) / 2;
+    const step = clamp(wNative / 640, 1, 3);
+    const band = Math.max(6, 0.014 * wNative);
+    const sides = sidesFromQuad(quad, band + 10 * step, band);
+    const r = fitAllSides(img, sides, cc, o, step, () => 0.05);
+    if (!r.ok) return r;
+    const m = quadMetrics(r.quad);
+    r.metrics = m;
+    if (!m.convex || m.angles.some((a) => Math.abs(a - 90) > 12) || Math.abs(m.aspect / CARD_ASPECT - 1) > 0.05) {
+      return { ok: false, reason: 'refine:shape', fits: r.fits, quad: r.quad, metrics: m };
+    }
+    // không cho lệch quá xa so với quad ban đầu
+    for (let i = 0; i < 4; i++) if (dist(r.quad[i], quad[i]) > band * 1.6) return { ok: false, reason: 'refine:drift', quad: r.quad, metrics: m };
+    return r;
+  }
+
+  /** Đánh giá độ khớp của quad với khung hướng dẫn. */
+  function evalAlignment(q, guide, opt) {
+    const o = merge(DEFAULTS.align, opt);
+    const m = quadMetrics(q);
+    const gc = [{ x: guide.x, y: guide.y }, { x: guide.x + guide.w, y: guide.y }, { x: guide.x + guide.w, y: guide.y + guide.h }, { x: guide.x, y: guide.y + guide.h }];
+    const wr = (m.top + m.bottom) / 2 / guide.w, hr = (m.left + m.right) / 2 / guide.h;
+    const scale = (wr + hr) / 2;
+    const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4, cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+    const dx = (cx - (guide.x + guide.w / 2)) / guide.w, dy = (cy - (guide.y + guide.h / 2)) / guide.h;
+    let dev = 0;
+    for (let i = 0; i < 4; i++) dev = Math.max(dev, dist(q[i], gc[i]) / guide.w);
+    const persp = Math.max(Math.abs(m.top - m.bottom) / Math.max(m.top, m.bottom), Math.abs(m.left - m.right) / Math.max(m.left, m.right));
+    const rot = Math.atan2(q[1].y - q[0].y, q[1].x - q[0].x) * 180 / Math.PI;
+    let hint = null;
+    if (scale < o.scaleMin) hint = 'far';
+    else if (scale > o.scaleMax) hint = 'near';
+    else if (Math.abs(dx) > o.centerX) hint = dx < 0 ? 'moveRight' : 'moveLeft';
+    else if (Math.abs(dy) > o.centerY) hint = dy < 0 ? 'moveDown' : 'moveUp';
+    else if (persp > o.perspTol) hint = 'persp';
+    else if (dev > o.cornerTol) hint = 'tilt';
+    return { ok: hint === null, hint, scale, dx, dy, dev, persp, rot };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Perspective warp                                                    */
+  /* ------------------------------------------------------------------ */
+  function quadToHomography(q) {
+    const x0 = q[0].x, y0 = q[0].y, x1 = q[1].x, y1 = q[1].y, x2 = q[2].x, y2 = q[2].y, x3 = q[3].x, y3 = q[3].y;
+    const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+    const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2;
+    let g = 0, h = 0;
+    if (Math.abs(sx) > 1e-9 || Math.abs(sy) > 1e-9) {
+      const den = dx1 * dy2 - dx2 * dy1;
+      g = (sx * dy2 - dx2 * sy) / den; h = (dx1 * sy - sx * dy1) / den;
+    }
+    return { a: x1 - x0 + g * x1, b: x3 - x0 + h * x3, c: x0, d: y1 - y0 + g * y1, e: y3 - y0 + h * y3, f: y0, g, h };
+  }
+
+  /** Cắt phẳng thẻ về hình chữ nhật W×H. opt.rot180: xoay 180°; opt.ss: số mẫu con mỗi chiều (1 hoặc 2). */
+  function warp(img, quad, W, H, opt) {
+    opt = opt || {};
+    const m = quadToHomography(quad), rot = !!opt.rot180, ss = opt.ss || 1;
+    const out = new Uint8ClampedArray(W * H * 4), src = img.data, iw = img.w, ih = img.h;
+    const mx = iw - 1, my = ih - 1;
+    let oob = 0;
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        let r = 0, g = 0, b = 0;
+        for (let sj = 0; sj < ss; sj++) {
+          for (let si = 0; si < ss; si++) {
+            let u = (i + (si + 0.5) / ss) / W, v = (j + (sj + 0.5) / ss) / H;
+            if (rot) { u = 1 - u; v = 1 - v; }
+            const den = m.g * u + m.h * v + 1;
+            let x = (m.a * u + m.b * v + m.c) / den, y = (m.d * u + m.e * v + m.f) / den;
+            if (x < 0 || y < 0 || x > mx || y > my) { oob++; x = x < 0 ? 0 : x > mx ? mx : x; y = y < 0 ? 0 : y > my ? my : y; }
+            const x0 = x | 0, y0 = y | 0, x1 = x0 < mx ? x0 + 1 : x0, y1 = y0 < my ? y0 + 1 : y0;
+            const fx = x - x0, fy = y - y0;
+            const i00 = (y0 * iw + x0) * 4, i10 = (y0 * iw + x1) * 4, i01 = (y1 * iw + x0) * 4, i11 = (y1 * iw + x1) * 4;
+            const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+            r += src[i00] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11;
+            g += src[i00 + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11;
+            b += src[i00 + 2] * w00 + src[i10 + 2] * w10 + src[i01 + 2] * w01 + src[i11 + 2] * w11;
+          }
+        }
+        const k = (j * W + i) * 4, n = ss * ss;
+        out[k] = r / n; out[k + 1] = g / n; out[k + 2] = b / n; out[k + 3] = 255;
+      }
+    }
+    return { data: out, w: W, h: H, oobFrac: oob / (W * H * ss * ss) };
+  }
+
+  /** Tô trắng 4 góc bo tròn để ảnh chỉ còn phần thẻ (không dính nền). */
+  function applyRoundedMask(card, radiusFrac, fill) {
+    const W = card.w, H = card.h, d = card.data, r = Math.round((radiusFrac || CARD_RADIUS) * W), f = fill == null ? 255 : fill;
+    const rr = r * r;
+    const corner = (cx, cy, x0, y0) => {
+      for (let y = 0; y < r; y++) for (let x = 0; x < r; x++) {
+        const px = x0 + x, py = y0 + y;
+        const ddx = px + 0.5 - cx, ddy = py + 0.5 - cy;
+        if (ddx * ddx + ddy * ddy > rr) { const k = (py * W + px) * 4; d[k] = d[k + 1] = d[k + 2] = f; d[k + 3] = 255; }
+      }
+    };
+    corner(r, r, 0, 0); corner(W - r, r, W - r, 0); corner(W - r, H - r, W - r, H - r); corner(r, H - r, 0, H - r);
+    return card;
+  }
+
+  /** Thu nhỏ hình chữ nhật quad về tâm một chút để loại viền nền. */
+  function shrinkQuad(q, frac) {
+    const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4, cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+    return q.map((p) => ({ x: cx + (p.x - cx) * (1 - frac), y: cy + (p.y - cy) * (1 - frac) }));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Chất lượng ảnh                                                      */
+  /* ------------------------------------------------------------------ */
+  function toGray(card) {
+    const n = card.w * card.h, g = new Uint8Array(n), d = card.data;
+    for (let i = 0, k = 0; i < n; i++, k += 4) g[i] = (d[k] * 77 + d[k + 1] * 150 + d[k + 2] * 29) >> 8;
+    return g;
+  }
+
+
+  /** Độ nét không phụ thuộc nội dung: làm mờ thêm σ≈1.5 rồi xem gradient mất bao nhiêu (ảnh nét mất nhiều, ảnh mờ mất ít). */
+  function reblurSharpness(g, W, H, inset) {
+    const K1 = [0.22, 0.56, 0.22];
+    const K2 = []; { let sum = 0; for (let i = -4; i <= 4; i++) { const v = Math.exp(-(i * i) / (2 * 1.5 * 1.5)); K2.push(v); sum += v; } for (let i = 0; i < 9; i++) K2[i] /= sum; }
+    const conv = (src, k) => {
+      const r = (k.length - 1) >> 1, tmp = new Float32Array(W * H), out = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let s = 0; for (let i = -r; i <= r; i++) { const xx = x + i < 0 ? 0 : x + i >= W ? W - 1 : x + i; s += src[y * W + xx] * k[i + r]; }
+        tmp[y * W + x] = s;
+      }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let s = 0; for (let i = -r; i <= r; i++) { const yy = y + i < 0 ? 0 : y + i >= H ? H - 1 : y + i; s += tmp[yy * W + x] * k[i + r]; }
+        out[y * W + x] = s;
+      }
+      return out;
+    };
+    const f0 = conv(g, K1), f1 = conv(f0, K2);
+    let num = 0, den = 0;
+    for (let y = inset; y < H - inset - 1; y++) for (let x = inset; x < W - inset - 1; x++) {
+      const i = y * W + x;
+      const d0 = Math.abs(f0[i + 1] - f0[i]) + Math.abs(f0[i + W] - f0[i]);
+      if (d0 <= 28) continue;
+      const d1 = Math.abs(f1[i + 1] - f1[i]) + Math.abs(f1[i + W] - f1[i]);
+      den += d0; if (d0 > d1) num += d0 - d1;
+    }
+    return den > 3000 ? num / den : 0;
+  }
+
+  /** Đo độ nét, độ sáng, lóa trên ảnh thẻ đã cắt phẳng (chuẩn hoá ~480 px). */
+  function analyzeQuality(card, opt) {
+    const o = merge(DEFAULTS.quality, opt);
+    const W = card.w, H = card.h, d = card.data, g = toGray(card);
+    const mx = Math.round(W * 0.035), my = Math.round(H * 0.035);
+    const x0 = mx, x1 = W - mx, y0 = my, y1 = H - my;
+    // histogram
+    const hist = new Uint32Array(256); let n = 0, sum = 0, blown = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * W + x, v = g[i]; hist[v]++; n++; sum += v;
+      const k = i * 4; if (d[k] >= 246 && d[k + 1] >= 246 && d[k + 2] >= 246) blown++;
+    }
+    const pct = (p) => { let acc = 0, t = n * p; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= t) return v; } return 255; };
+    const p2 = pct(0.02), p50 = pct(0.5), p98 = pct(0.98), mean = sum / n;
+    // Laplacian variance trên ảnh làm mịn 3×3
+    const bl = new Float32Array(W * H);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      bl[i] = (g[i - W - 1] + g[i - W] + g[i - W + 1] + g[i - 1] + g[i] + g[i + 1] + g[i + W - 1] + g[i + W] + g[i + W + 1]) / 9;
+    }
+    let ls = 0, lss = 0, ln = 0;
+    for (let y = y0 + 2; y < y1 - 2; y++) for (let x = x0 + 2; x < x1 - 2; x++) {
+      const i = y * W + x, l = bl[i - 1] + bl[i + 1] + bl[i - W] + bl[i + W] - 4 * bl[i];
+      ls += l; lss += l * l; ln++;
+    }
+    const lm = ls / ln, lv = lss / ln - lm * lm;
+    const sharp = reblurSharpness(g, W, H, Math.max(mx, my) + 4);
+    // lóa theo khối 16×10
+    const BX = 16, BY = 10, bw = (x1 - x0) / BX, bh = (y1 - y0) / BY;
+    let glareBlocks = 0;
+    for (let by = 0; by < BY; by++) for (let bx = 0; bx < BX; bx++) {
+      const xa = Math.round(x0 + bx * bw), xb = Math.round(x0 + (bx + 1) * bw), ya = Math.round(y0 + by * bh), yb = Math.round(y0 + (by + 1) * bh);
+      let c = 0, t = 0;
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { const k = (y * W + x) * 4; t++; if (d[k] >= 246 && d[k + 1] >= 246 && d[k + 2] >= 246) c++; }
+      if (t && c / t >= o.glareFrac) glareBlocks++;
+    }
+    const blownFrac = blown / n;
+    const issues = [];
+    if (sharp < o.minSharp || lv < o.minLV) issues.push('blur');
+    if (p50 < o.darkMedian || p98 < o.darkP98) issues.push('dark');
+    else if (p50 > o.brightMedian || blownFrac > o.brightBlown) issues.push('bright');
+    else if (glareBlocks > o.glareBlocksMax || blownFrac > o.blownMax) issues.push('glare');
+    else if (p98 - p2 < o.minContrast) issues.push('contrast');
+    return { ok: issues.length === 0, issues, sharp, lv, mean, p2, p50, p98, blownFrac, glareBlocks };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Nhận dạng mặt trước / sau                                           */
+  /* ------------------------------------------------------------------ */
+  function integralOf(g, W, H) {
+    const I = new Float64Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) {
+      let row = 0;
+      for (let x = 0; x < W; x++) { row += g[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; }
+    }
+    return I;
+  }
+
+  function zoneFrac(arr, W, H, rot, u0, v0, u1, v1) {
+    const xa = Math.round(u0 * W), xb = Math.round(u1 * W), ya = Math.round(v0 * H), yb = Math.round(v1 * H);
+    let c = 0, n = 0;
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
+      const sx = rot ? W - 1 - x : x, sy = rot ? H - 1 - y : y;
+      c += arr[sy * W + sx]; n++;
+    }
+    return n ? c / n : 0;
+  }
+
+  const PORTRAIT = [0.04, 0.26, 0.32, 0.80];      // vùng ảnh chân dung (mặt trước), thẻ nằm ngang, ảnh bên trái
+  const FACE = [0.06, 0.30, 0.30, 0.72];          // lõi vùng chân dung dùng đếm màu da
+  const MRZ_ZONES = [[0.05, 0.30], [0.35, 0.65], [0.70, 0.95]]; // 3 đoạn ngang của dải MRZ/mã vạch ở đáy mặt sau
+  const MRZ_Y = [0.82, 0.97];
+
+  /**
+   * Nhận dạng mặt thẻ từ ảnh đã cắt phẳng.
+   * Bằng chứng mặt TRƯỚC: ảnh chân dung bên trái (màu da + khối tối).
+   * Bằng chứng mặt SAU : dải chữ/mã vạch dày đặc suốt chiều ngang ở đáy thẻ (MRZ).
+   * Thử cả hướng 0° và 180° (thẻ bị lộn ngược).
+   */
+  function classify(card, opt) {
+    const o = merge(DEFAULTS.classify, opt);
+    const W = card.w, H = card.h, d = card.data, N = W * H;
+    const g = toGray(card);
+    const cc = medianRGB(card, W * 0.1, H * 0.1, W * 0.9, H * 0.9, 3);
+    const ccY = Math.max(60, (cc.r * 77 + cc.g * 150 + cc.b * 29) / 256);
+    const cr = Math.max(40, cc.r), cg = Math.max(40, cc.g), cb = Math.max(40, cc.b);
+    // bản đồ màu da (chuẩn hoá theo màu nền thẻ để chịu được lệch cân bằng trắng)
+    const skin = new Uint8Array(N), dark = new Uint8Array(N), ink = new Uint8Array(N);
+    const I = integralOf(g, W, H), R = 7;
+    for (let y = 0; y < H; y++) {
+      const ya = Math.max(0, y - R), yb = Math.min(H, y + R + 1);
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x, k = i * 4, r = d[k], gg = d[k + 1], b = d[k + 2], yl = g[i];
+        const xa = Math.max(0, x - R), xb = Math.min(W, x + R + 1);
+        const area = (xb - xa) * (yb - ya);
+        const mean = (I[yb * (W + 1) + xb] - I[ya * (W + 1) + xb] - I[yb * (W + 1) + xa] + I[ya * (W + 1) + xa]) / area;
+        if (yl < mean - o.inkDelta) ink[i] = 1;
+        if (yl < 0.45 * ccY) dark[i] = 1;
+        if (r >= gg && gg >= b && yl > 55 && yl < 238) {
+          const nr = r / cr, ng = gg / cg, nb = b / cb;
+          if (nr > 0.45 && nr < 1.35 && ng / nr > 0.5 && ng / nr < 0.92 && nb / nr > 0.33 && nb / nr < 0.85 && ng > nb * 1.04 &&
+              (Math.abs(r - cc.r) + Math.abs(gg - cc.g) + Math.abs(b - cc.b)) / 3 > 30) skin[i] = 1;
+        }
+      }
+    }
+    let skinTotal = 0; for (let i = 0; i < N; i++) skinTotal += skin[i];
+
+    const evalRot = (rot) => {
+      const skinP = zoneFrac(skin, W, H, rot, FACE[0], FACE[1], FACE[2], FACE[3]);
+      const faceArea = (FACE[2] - FACE[0]) * (FACE[3] - FACE[1]);
+      const skinRest = Math.max(0, (skinTotal / N - skinP * faceArea) / (1 - faceArea));
+      const darkP = zoneFrac(dark, W, H, rot, PORTRAIT[0], PORTRAIT[1], PORTRAIT[2], PORTRAIT[3]);
+      const eSkin = clamp((skinP - 0.04 - 1.2 * skinRest) / 0.12, 0, 1);
+      const eDark = clamp((darkP - 0.08) / 0.14, 0, 1);
+      const front = 0.65 * eSkin + 0.35 * eDark;
+      const inks = MRZ_ZONES.map((z) => zoneFrac(ink, W, H, rot, z[0], MRZ_Y[0], z[1], MRZ_Y[1]));
+      const minInk = Math.min(inks[0], inks[1], inks[2]);
+      const back = clamp((minInk - 0.06) / 0.07, 0, 1) * (1 - 0.5 * front);
+      let side = null, conf = 0;
+      if (front >= o.skinMin && back < o.inkMin) { side = 'front'; conf = front - back; }
+      else if (back >= o.inkMin && front < o.skinMin) { side = 'back'; conf = back - front; }
+      return { rot, side, conf, front, back, skinP, skinRest, darkP, inks };
+    };
+    const a = evalRot(false), b = evalRot(true);
+    const best = (b.side && (!a.side || b.conf > a.conf)) ? b : a;
+    return { side: best.side, rot180: best.side ? best.rot : false, conf: best.conf, r0: a, r180: b, cc };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* So khớp hai ảnh (cùng mặt hay khác mặt)                              */
+  /* ------------------------------------------------------------------ */
+  function descriptor(card) {
+    const DW = 48, DH = 30, g = toGray(card), W = card.w, H = card.h;
+    const out = new Float32Array(DW * DH);
+    for (let j = 0; j < DH; j++) for (let i = 0; i < DW; i++) {
+      const xa = Math.floor(i * W / DW), xb = Math.max(xa + 1, Math.floor((i + 1) * W / DW));
+      const ya = Math.floor(j * H / DH), yb = Math.max(ya + 1, Math.floor((j + 1) * H / DH));
+      let s = 0, c = 0;
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { s += g[y * W + x]; c++; }
+      out[j * DW + i] = s / c;
+    }
+    let m = 0; for (let i = 0; i < out.length; i++) m += out[i]; m /= out.length;
+    let nn = 0; for (let i = 0; i < out.length; i++) { out[i] -= m; nn += out[i] * out[i]; }
+    nn = Math.sqrt(nn) || 1; for (let i = 0; i < out.length; i++) out[i] /= nn;
+    return out;
+  }
+
+  /** Độ tương đồng bố cục (NCC), lấy max giữa hướng thường và lộn ngược. */
+  function similarity(a, b) {
+    let s0 = 0, s1 = 0; const n = a.length;
+    for (let i = 0; i < n; i++) { s0 += a[i] * b[i]; s1 += a[i] * b[n - 1 - i]; }
+    return Math.max(s0, s1);
+  }
+
+  return {
+    CARD_ASPECT, CARD_RADIUS, DEFAULTS,
+    sampleRGB, medianRGB, detectQuad, refineQuad, evalAlignment, quadMetrics,
+    warp, applyRoundedMask, shrinkQuad, quadToHomography,
+    analyzeQuality, classify, descriptor, similarity, toGray,
+    _internal: { buildRays, sidesFromQuad, rayProfile, candidatesOnRay }
+  };
+});
+
+</script>
+<script id="cccd-app">
+/* app.js – luồng quét 2 mặt CCCD: camera, vòng phân tích, tự chụp, xem lại, tải về. */
+(() => {
+  'use strict';
+  const C = window.CCCDCore;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const DEBUG = /[?&]debug\b/.test(location.search);
+
+  /* ------------------------------------------------------------------ */
+  /* Cấu hình                                                            */
+  /* ------------------------------------------------------------------ */
+  const CFG = {
+    analysisCardW: 640,   // bề rộng thẻ (px) trong ảnh phân tích
+    tickMs: 110,          // chu kỳ phân tích (~9 khung/giây)
+    holdTicks: 8,         // số chu kỳ liên tiếp đạt yêu cầu trước khi tự chụp (~0,9 giây)
+    stableJitter: 0.012,  // độ rung tối đa giữa hai chu kỳ (tỉ lệ bề rộng khung)
+    guideFrac: 0.88,      // bề rộng khung so với màn hình
+    margin: 0.16,         // vùng phân tích mở rộng quanh khung
+    burst: 3, burstGapMs: 90,   // chụp 3 khung ở độ phân giải gốc, chọn khung nét nhất
+    maxNativeW: 2200,
+    outMin: 640, outMax: 1800, shrink: 0.004, jpegQ: 0.92,
+    assumeMs: 4500,       // sau chừng này mà vẫn chưa nhận dạng được mặt thì tạm gán theo thứ tự
+    simSame: 0.62,        // độ tương đồng bố cục ≥ ngưỡng này nghĩa là vẫn là mặt cũ
+    noCardLongMs: 3500,
+    cam: { w: 1920, h: 1080 }
+  };
+  const SIDE = { front: 'mặt trước', back: 'mặt sau' };
+  const SIDE_UP = { front: 'MẶT TRƯỚC', back: 'MẶT SAU' };
+  const SIDE_FILE = { front: 'mat-truoc', back: 'mat-sau' };
+  const other = (s) => (s === 'front' ? 'back' : 'front');
+
+  const HINT = {
+    nocard: 'Đưa CCCD vào khung hình',
+    nocardLong: 'Chưa thấy viền thẻ. Đặt thẻ lên nền tối hoặc khác màu thẻ',
+    dark: 'Quá tối. Tăng ánh sáng hoặc bật đèn',
+    far: 'Đưa thẻ lại gần hơn', near: 'Đưa thẻ ra xa hơn',
+    moveLeft: 'Dịch thẻ sang trái', moveRight: 'Dịch thẻ sang phải', moveUp: 'Dịch thẻ lên trên', moveDown: 'Dịch thẻ xuống dưới',
+    tilt: 'Đặt thẻ thẳng, khớp bốn góc với khung',
+    persp: 'Giữ điện thoại song song với mặt thẻ',
+    detecting: 'Đang nhận dạng mặt thẻ…',
+    blur: 'Ảnh chưa nét. Giữ chắc tay và chờ lấy nét',
+    darkQ: 'Thẻ quá tối. Tăng ánh sáng hoặc bật đèn',
+    brightQ: 'Thẻ quá sáng. Tránh ánh sáng chiếu thẳng',
+    glare: 'Thẻ bị lóa. Nghiêng nhẹ thẻ để tránh nguồn sáng',
+    contrast: 'Chữ chưa rõ. Tăng ánh sáng đều lên thẻ',
+    still: 'Giữ yên…',
+    scanning: 'Đang quét…',
+    retry: 'Ảnh chưa đủ nét. Giữ yên thêm chút nữa'
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Trạng thái                                                          */
+  /* ------------------------------------------------------------------ */
+  const S = {
+    screen: 'intro', mode: 'full', target: null,
+    shots: { front: null, back: null }, confirmed: false,
+    stream: null, track: null, devices: [], devIdx: -1, torch: false, wake: null,
+    stageW: 0, stageH: 0, guideCss: null,
+    scanning: false, busy: false, timer: 0,
+    hold: 0, prevQuad: null, noCardSince: 0, unknownSince: 0, lastMsgAt: 0, lastMsg: '', lastTone: 'info',
+    last: null, ms: 0, frame: 0
+  };
+
+  const video = $('#video'), overlay = $('#overlay'), octx = overlay.getContext('2d');
+  const aCv = document.createElement('canvas'), aCtx = aCv.getContext('2d', { willReadFrequently: true });
+  const gCv = document.createElement('canvas'), gCtx = gCv.getContext('2d', { willReadFrequently: true });
+  const outCv = document.createElement('canvas'), outCtx = outCv.getContext('2d');
+
+  /* ------------------------------------------------------------------ */
+  /* Tiện ích giao diện                                                  */
+  /* ------------------------------------------------------------------ */
+  function show(name) {
+    S.screen = name;
+    for (const el of $$('.screen')) el.hidden = el.id !== 'screen-' + name;
+  }
+  let toastT = 0;
+  function toast(text) {
+    const t = $('#toast'); t.textContent = text; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+  const fmtKB = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  const stamp = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); };
+  const fileName = (shot) => `cccd_${SIDE_FILE[shot.side]}_${stamp(shot.time)}.jpg`;
+
+  function setMsg(text, tone, force) {
+    const now = performance.now();
+    if (!force && text !== S.lastMsg && tone !== 'ok' && now - S.lastMsgAt < 380) return; // tránh nhấp nháy chữ
+    if (text !== S.lastMsg) { $('#msgText').textContent = text; S.lastMsgAt = now; S.lastMsg = text; }
+    if (tone !== S.lastTone) { $('#msg').dataset.tone = tone; S.lastTone = tone; }
+  }
+  function setChips(c) { for (const li of $$('#chips li')) li.dataset.s = c[li.dataset.k] || 'idle'; }
+
+  function expectedSide() {
+    if (S.mode === 'single') return S.target;
+    const hasF = !!S.shots.front, hasB = !!S.shots.back;
+    if (hasF && !hasB) return 'back';
+    if (hasB && !hasF) return 'front';
+    return null;
+  }
+  function updateSteps() {
+    const exp = expectedSide();
+    for (const li of $$('#stepsBar li')) {
+      const side = li.dataset.side;
+      li.dataset.st = S.shots[side] && !(S.mode === 'single' && S.target === side) ? 'done' : (exp === side || (!exp && side === 'front') ? 'active' : 'idle');
+      li.firstElementChild.textContent = S.shots[side] && !(S.mode === 'single' && S.target === side) ? '✓' : (side === 'front' ? '1' : '2');
+    }
+  }
+  function initialMsg() {
+    const e = expectedSide();
+    if (S.mode === 'full' && e && (S.shots.front || S.shots.back)) return `Lật thẻ sang ${SIDE[e]} và đưa vào khung`;
+    return e ? `Đặt ${SIDE[e]} CCCD vào khung` : 'Đặt mặt trước CCCD vào khung';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Camera                                                              */
+  /* ------------------------------------------------------------------ */
+  function stopCamera() {
+    S.scanning = false; clearTimeout(S.timer);
+    if (S.stream) for (const t of S.stream.getTracks()) t.stop();
+    S.stream = null; S.track = null; video.srcObject = null; S.torch = false;
+    if (S.wake) { S.wake.release().catch(() => {}); S.wake = null; }
+    const bt = $('#btnTorch'); bt.hidden = true; bt.setAttribute('aria-pressed', 'false');
+  }
+
+  async function startCamera(deviceId) {
+    stopCamera();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('no-api'), { name: 'NoApi' });
+    // yêu cầu độ phân giải theo chiều màn hình (dọc → khung hình dọc), tránh bị bóp về 1:1 trên một số máy
+    const portrait = window.innerHeight > window.innerWidth, cw = portrait ? CFG.cam.h : CFG.cam.w, ch = portrait ? CFG.cam.w : CFG.cam.h;
+    const mk = (extra) => ({ audio: false, video: Object.assign({ width: { ideal: cw }, height: { ideal: ch }, frameRate: { ideal: 30 } }, extra) });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(mk(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }));
+    } catch (e) {
+      if (e && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      else throw e;
+    }
+    S.stream = stream; S.track = stream.getVideoTracks()[0];
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    for (let i = 0; i < 60 && !video.videoWidth; i++) await sleep(50);
+    if (!video.videoWidth) throw Object.assign(new Error('no-frames'), { name: 'NotReadableError' });
+    try {
+      const caps = S.track.getCapabilities ? S.track.getCapabilities() : {};
+      if (caps.focusMode && caps.focusMode.indexOf('continuous') >= 0) S.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+      $('#btnTorch').hidden = !caps.torch;
+    } catch (e) { /* bỏ qua */ }
+    try { const d = await navigator.mediaDevices.enumerateDevices(); S.devices = d.filter((x) => x.kind === 'videoinput'); } catch (e) { S.devices = []; }
+    const curId = S.track.getSettings && S.track.getSettings().deviceId;
+    S.devIdx = Math.max(0, S.devices.findIndex((d) => d.deviceId === curId));
+    $('#btnSwitch').hidden = S.devices.length < 2;
+    try { if (navigator.wakeLock) S.wake = await navigator.wakeLock.request('screen'); } catch (e) { S.wake = null; }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Bố cục khung hướng dẫn                                              */
+  /* ------------------------------------------------------------------ */
+  function layout() {
+    const st = $('#stage'), W = st.clientWidth, H = st.clientHeight;
+    if (!W || !H) return;
+    S.stageW = W; S.stageH = H;
+    const compact = H <= 520;
+    const top = $('#hudTop').offsetHeight + (compact ? 14 : 36), bottom = $('#hudBottom').offsetHeight + 12;
+    const availH = Math.max(120, H - top - bottom);
+    let gw = Math.min(W * CFG.guideFrac, availH * C.CARD_ASPECT * 0.97);
+    gw = Math.max(160, gw);
+    const gh = gw / C.CARD_ASPECT;
+    S.guideCss = { x: (W - gw) / 2, y: top + (availH - gh) / 2, w: gw, h: gh };
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr);
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawOverlay(null, 'idle');
+    placeBadge();
+  }
+  function placeBadge() {
+    const b = $('#sideBadge'), g = S.guideCss; if (!g) return;
+    b.style.left = g.x + 'px'; b.style.top = Math.max(4, g.y - 38) + 'px';
+  }
+  function guideInVideo() {
+    const vw = video.videoWidth, vh = video.videoHeight, W = S.stageW, H = S.stageH, g = S.guideCss;
+    const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+    return { x: (g.x - ox) / s, y: (g.y - oy) / s, w: g.w / s, h: g.h / s, s, ox, oy };
+  }
+
+  function rr(ctx, x, y, w, h, r) {
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+  }
+  function drawOverlay(quadVp, tone) {
+    const g = S.guideCss; if (!g) return;
+    const ctx = octx, W = S.stageW, H = S.stageH, r = g.w * 0.037;
+    const col = tone === 'ok' ? '#35d07f' : tone === 'warn' ? '#ffc93c' : '#ffffff';
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(4,9,12,.6)';
+    ctx.beginPath(); ctx.rect(0, 0, W, H); rr(ctx, g.x, g.y, g.w, g.h, r); ctx.fill('evenodd');
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.beginPath(); rr(ctx, g.x, g.y, g.w, g.h, r); ctx.stroke();
+    const L = Math.min(g.w, g.h) * 0.17;
+    ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = col; ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.y + L); ctx.lineTo(g.x, g.y + r); ctx.arcTo(g.x, g.y, g.x + r, g.y, r); ctx.lineTo(g.x + L, g.y);
+    ctx.moveTo(g.x + g.w - L, g.y); ctx.lineTo(g.x + g.w - r, g.y); ctx.arcTo(g.x + g.w, g.y, g.x + g.w, g.y + r, r); ctx.lineTo(g.x + g.w, g.y + L);
+    ctx.moveTo(g.x + g.w, g.y + g.h - L); ctx.lineTo(g.x + g.w, g.y + g.h - r); ctx.arcTo(g.x + g.w, g.y + g.h, g.x + g.w - r, g.y + g.h, r); ctx.lineTo(g.x + g.w - L, g.y + g.h);
+    ctx.moveTo(g.x + L, g.y + g.h); ctx.lineTo(g.x + r, g.y + g.h); ctx.arcTo(g.x, g.y + g.h, g.x, g.y + g.h - r, r); ctx.lineTo(g.x, g.y + g.h - L);
+    ctx.stroke();
+    if (quadVp) {
+      ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.setLineDash(tone === 'ok' ? [] : [9, 7]);
+      ctx.beginPath(); ctx.moveTo(quadVp[0].x, quadVp[0].y);
+      for (let i = 1; i < 4; i++) ctx.lineTo(quadVp[i].x, quadVp[i].y);
+      ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Vòng phân tích                                                      */
+  /* ------------------------------------------------------------------ */
+  function resetTracker() {
+    S.hold = 0; S.prevQuad = null; S.noCardSince = 0; S.unknownSince = 0; S.last = null;
+    $('#holdBar').style.width = '0%';
+  }
+
+  function loop() {
+    clearTimeout(S.timer);
+    if (!S.scanning) return;
+    const t0 = performance.now();
+    try { if (!S.busy) tick(); } catch (e) { console.error(e); }
+    S.ms = performance.now() - t0;
+    S.timer = setTimeout(loop, Math.max(20, CFG.tickMs - S.ms));
+  }
+
+  function tick() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || video.readyState < 2 || !S.guideCss) return;
+    S.frame++;
+    const G = guideInVideo();
+    const sa = Math.min(1, CFG.analysisCardW / G.w), M = CFG.margin * G.w;
+    const rx0 = Math.max(0, Math.floor(G.x - M)), ry0 = Math.max(0, Math.floor(G.y - M));
+    const rx1 = Math.min(vw, Math.ceil(G.x + G.w + M)), ry1 = Math.min(vh, Math.ceil(G.y + G.h + M));
+    const cw = Math.max(16, Math.round((rx1 - rx0) * sa)), ch = Math.max(16, Math.round((ry1 - ry0) * sa));
+    if (aCv.width !== cw || aCv.height !== ch) { aCv.width = cw; aCv.height = ch; }
+    aCtx.drawImage(video, rx0, ry0, rx1 - rx0, ry1 - ry0, 0, 0, cw, ch);
+    const id = aCtx.getImageData(0, 0, cw, ch);
+    const img = { data: id.data, w: cw, h: ch };
+    const kx = cw / (rx1 - rx0), ky = ch / (ry1 - ry0);
+    const guide = { x: (G.x - rx0) * kx, y: (G.y - ry0) * ky, w: G.w * kx, h: G.h * ky };
+    const cc = C.medianRGB(img, guide.x + 0.25 * guide.w, guide.y + 0.25 * guide.h, guide.x + 0.75 * guide.w, guide.y + 0.75 * guide.h, 3);
+    const det = C.detectQuad(img, guide, cc);
+    const toVideo = (p) => ({ x: rx0 + p.x / kx, y: ry0 + p.y / ky });
+    const toVp = (p) => ({ x: p.x * G.s + G.ox, y: p.y * G.s + G.oy });
+    const info = { chips: { pos: 'idle', side: 'idle', sharp: 'idle', light: 'idle' }, msg: HINT.nocard, tone: 'info', overlay: 'idle', badge: null, dbg: {} };
+    const now = performance.now();
+
+    if (!det.ok) {
+      S.prevQuad = null; S.hold = 0; S.unknownSince = 0;
+      if (!S.noCardSince) S.noCardSince = now;
+      const gray = C.toGray({ data: img.data, w: cw, h: ch });
+      let sum = 0, n = 0;
+      for (let y = Math.round(guide.y + guide.h * 0.2); y < guide.y + guide.h * 0.8; y += 3) for (let x = Math.round(guide.x + guide.w * 0.2); x < guide.x + guide.w * 0.8; x += 3) { sum += gray[y * cw + x]; n++; }
+      const lum = n ? sum / n : 128;
+      info.msg = lum < 18 ? HINT.dark : (now - S.noCardSince > CFG.noCardLongMs ? HINT.nocardLong : initialMsg());
+      info.tone = lum < 18 || now - S.noCardSince > CFG.noCardLongMs ? 'warn' : 'info';
+      info.dbg = { det: det.reason, lum: Math.round(lum) };
+      S.last = null;
+      return render(info, null);
+    }
+    S.noCardSince = 0;
+
+    const quadV = det.quad.map(toVideo);
+    const quadVp = quadV.map(toVp);
+    const al = C.evalAlignment(det.quad, guide);
+    const jitter = S.prevQuad ? Math.max(...det.quad.map((p, i) => Math.hypot(p.x - S.prevQuad[i].x, p.y - S.prevQuad[i].y))) / guide.w : 1;
+    S.prevQuad = det.quad;
+    info.dbg = { scale: +al.scale.toFixed(3), dx: +al.dx.toFixed(3), dy: +al.dy.toFixed(3), dev: +al.dev.toFixed(3), persp: +al.persp.toFixed(3), jit: +jitter.toFixed(4) };
+
+    if (!al.ok) {
+      S.hold = 0; S.unknownSince = 0; S.last = null;
+      info.chips.pos = 'warn'; info.overlay = 'warn'; info.tone = 'warn'; info.msg = HINT[al.hint];
+      return render(info, quadVp);
+    }
+    info.chips.pos = 'ok';
+
+    // đã khớp khung: đo chất lượng + nhận dạng mặt trên ảnh thẻ chuẩn hoá 480×303
+    const card = C.warp(img, det.quad, 480, 303, { ss: 1 });
+    const q = C.analyzeQuality(card);
+    const cls = C.classify(card);
+    const desc = C.descriptor(card);
+    const dec = decideSide(cls, desc, now);
+    info.dbg.q = { sharp: +q.sharp.toFixed(2), lv: Math.round(q.lv), p50: q.p50, p98: q.p98, blown: +q.blownFrac.toFixed(3), gb: q.glareBlocks };
+    info.dbg.cls = { side: cls.side, rot: cls.rot180 ? 180 : 0, F: +(cls.rot180 ? cls.r180 : cls.r0).front.toFixed(2), B: +(cls.rot180 ? cls.r180 : cls.r0).back.toFixed(2) };
+    info.dbg.dec = dec.state + (dec.side ? ':' + dec.side : '') + (dec.assumed ? '(gán)' : '');
+
+    if (dec.side) { info.badge = { text: SIDE_UP[dec.side] + (dec.assumed ? ' (?)' : ''), st: dec.state === 'ok' ? 'ok' : 'warn' }; }
+    else info.badge = { text: 'ĐANG NHẬN DẠNG', st: 'warn' };
+    info.chips.side = dec.state === 'ok' ? 'ok' : 'warn';
+    info.chips.sharp = q.issues.indexOf('blur') >= 0 ? 'warn' : 'ok';
+    info.chips.light = q.issues.some((x) => x !== 'blur') ? 'warn' : 'ok';
+
+    const qMsg = q.issues.indexOf('blur') >= 0 ? HINT.blur : q.issues.indexOf('dark') >= 0 ? HINT.darkQ : q.issues.indexOf('bright') >= 0 ? HINT.brightQ : q.issues.indexOf('glare') >= 0 ? HINT.glare : q.issues.indexOf('contrast') >= 0 ? HINT.contrast : null;
+    const stable = jitter < CFG.stableJitter;
+    const ready = dec.state === 'ok' && q.ok;
+
+    if (dec.state !== 'ok') { S.hold = 0; info.tone = 'warn'; info.overlay = 'warn'; info.msg = dec.msg; return render(info, quadVp); }
+    if (qMsg) { S.hold = 0; info.tone = 'warn'; info.overlay = 'warn'; info.msg = qMsg; return render(info, quadVp); }
+    if (!stable) { S.hold = 0; info.tone = 'info'; info.overlay = 'ok'; info.msg = HINT.still; return render(info, quadVp); }
+    S.hold++;
+    info.tone = 'ok'; info.overlay = 'ok'; info.msg = HINT.still;
+    S.last = { quadV, cls, desc, dec, q };
+    render(info, quadVp);
+    if (ready && S.hold >= CFG.holdTicks) capture(dec, cls, desc, quadV);
+  }
+
+  /** Quyết định có nhận mặt thẻ hiện tại hay không (so với mặt cần quét và ảnh mặt đã có). */
+  function decideSide(cls, desc, now) {
+    const exp = expectedSide();
+    const oSide = exp ? other(exp) : (S.shots.front ? 'front' : S.shots.back ? 'back' : null);
+    const oShot = oSide ? S.shots[oSide] : null;
+    const sim = oShot && !(S.mode === 'single' && S.target === oSide) ? C.similarity(desc, oShot.desc) : 0;
+    if (oShot && sim >= CFG.simSame && !(S.mode === 'single' && S.target === oSide)) {
+      return { state: 'blocked', side: oSide, msg: `Đã quét ${SIDE[oSide]}. Hãy lật thẻ sang ${SIDE[other(oSide)]}`, sim };
+    }
+    const det = cls.side;
+    if (!det) {
+      if (!S.unknownSince) S.unknownSince = now;
+      if (now - S.unknownSince >= CFG.assumeMs) return { state: 'ok', side: exp || 'front', assumed: true, sim };
+      return { state: 'wait', side: null, msg: HINT.detecting, sim };
+    }
+    S.unknownSince = 0;
+    if (!exp) return { state: 'ok', side: det, sim };
+    if (det === exp) return { state: 'ok', side: exp, sim };
+    // bộ nhận dạng nói khác với mặt cần quét
+    if (oShot && oShot.assumed && sim < 0.4) return { state: 'ok', side: det, swap: true, sim };
+    return { state: 'blocked', side: det, msg: `Đây là ${SIDE[det]}. Hãy đưa ${SIDE[exp]} vào khung`, sim };
+  }
+
+  function render(info, quadVp) {
+    setChips(info.chips);
+    setMsg(info.msg, info.tone);
+    $('#holdBar').style.width = Math.min(100, Math.round((S.hold / CFG.holdTicks) * 100)) + '%';
+    const b = $('#sideBadge');
+    if (info.badge) { b.hidden = false; b.textContent = info.badge.text; b.dataset.st = info.badge.st; } else b.hidden = true;
+    drawOverlay(quadVp, info.overlay);
+    if (DEBUG) {
+      const d = $('#dbg'); d.hidden = false;
+      d.textContent = `tick ${Math.round(S.ms)}ms  hold ${S.hold}/${CFG.holdTicks}\n` + JSON.stringify(info.dbg).replace(/","/g, ' ').replace(/[{}"]/g, '');
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tự chụp ở độ phân giải gốc                                          */
+  /* ------------------------------------------------------------------ */
+  function grabFull(quadV) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    for (const p of quadV) { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); }
+    const pad = 0.04 * (maxx - minx);
+    const bx0 = Math.max(0, Math.floor(minx - pad)), by0 = Math.max(0, Math.floor(miny - pad));
+    const bx1 = Math.min(vw, Math.ceil(maxx + pad)), by1 = Math.min(vh, Math.ceil(maxy + pad));
+    const sc = Math.min(1, CFG.maxNativeW / (bx1 - bx0));
+    const cw = Math.round((bx1 - bx0) * sc), ch = Math.round((by1 - by0) * sc);
+    gCv.width = cw; gCv.height = ch;
+    gCtx.drawImage(video, bx0, by0, bx1 - bx0, by1 - by0, 0, 0, cw, ch);
+    const id = gCtx.getImageData(0, 0, cw, ch);
+    const img = { data: id.data, w: cw, h: ch };
+    const q0 = quadV.map((p) => ({ x: (p.x - bx0) * sc, y: (p.y - by0) * sc }));
+    const cx = (q0[0].x + q0[2].x) / 2, cy = (q0[0].y + q0[2].y) / 2, m0 = C.quadMetrics(q0);
+    const cc = C.medianRGB(img, cx - m0.top * 0.25, cy - m0.left * 0.25, cx + m0.top * 0.25, cy + m0.left * 0.25, 3);
+    const ref = C.refineQuad(img, q0, cc);
+    if (DEBUG && !ref.ok) window.__dbgGrab = { png: gCv.toDataURL('image/png'), q0, cc, why: ref.reason, fits: Object.entries(ref.fits || {}).map(([k, f]) => k + ':' + f.inliers + '/' + f.total) };
+    const quad = ref.ok ? ref.quad : q0;
+    const m = C.quadMetrics(quad), wN = (m.top + m.bottom) / 2;
+    const small = C.warp(img, quad, 480, 303, { ss: wN / 480 >= 1.6 ? 2 : 1 });
+    const q = C.analyzeQuality(small);
+    return { img, quad, refined: ref.ok, refineWhy: ref.reason || '', wN, q, small };
+  }
+
+  const toBlob = (cv, type, quality) => new Promise((res) => cv.toBlob(res, type, quality));
+
+  async function capture(dec, cls, desc, quadV) {
+    if (S.busy) return;
+    S.busy = true;
+    setMsg(HINT.scanning, 'ok', true);
+    await sleep(0);
+    const frames = [];
+    for (let i = 0; i < CFG.burst; i++) {
+      try { frames.push(grabFull(quadV)); } catch (e) { console.error(e); }
+      if (i < CFG.burst - 1) await sleep(CFG.burstGapMs);
+    }
+    const good = frames.filter((f) => f.q.ok && f.wN >= 300).sort((a, b) => b.q.sharp - a.q.sharp);
+    if (!good.length) {
+      S.busy = false; S.hold = 0; S.prevQuad = null;
+      const f = frames.length ? frames.reduce((a, b) => (a.q.sharp > b.q.sharp ? a : b)) : null;
+      const iss = f ? f.q.issues : [];
+      setMsg(iss.indexOf('glare') >= 0 ? HINT.glare : iss.indexOf('bright') >= 0 ? HINT.brightQ : iss.indexOf('dark') >= 0 ? HINT.darkQ : HINT.retry, 'warn', true);
+      if (DEBUG) console.log('capture rejected', frames.map((x) => ({ iss: x.q.issues, sharp: x.q.sharp, ref: x.refined, why: x.refineWhy })));
+      return;
+    }
+    const best = good[0];
+    const outW = Math.round(Math.min(CFG.outMax, Math.max(CFG.outMin, best.wN)));
+    const outH = Math.round(outW / C.CARD_ASPECT);
+    const crop = C.shrinkQuad(best.quad, CFG.shrink);
+    const card = C.warp(best.img, crop, outW, outH, { rot180: cls.rot180, ss: best.wN / outW >= 1.6 ? 2 : 1 });
+    C.applyRoundedMask(card);
+    outCv.width = outW; outCv.height = outH;
+    outCtx.putImageData(new ImageData(card.data, outW, outH), 0, 0);
+    const blob = await toBlob(outCv, 'image/jpeg', CFG.jpegQ);
+    if (!blob) { S.busy = false; toast('Không tạo được ảnh. Thử lại.'); return; }
+
+    const side = dec.side;
+    if (dec.swap) { const o = S.shots[side]; if (o) { S.shots[other(side)] = Object.assign(o, { side: other(side), assumed: false }); S.shots[side] = null; } }
+    const old = S.shots[side]; if (old) URL.revokeObjectURL(old.url);
+    const shot = { side, blob, url: URL.createObjectURL(blob), w: outW, h: outH, bytes: blob.size, time: new Date(), assumed: !!dec.assumed, desc: C.descriptor(best.small), sharp: best.q.sharp, refined: best.refined, refineWhy: best.refineWhy };
+    S.shots[side] = shot;
+    if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* bỏ qua */ }
+    await celebrate(shot);
+    afterCapture();
+  }
+
+  async function celebrate(shot) {
+    const g = S.guideCss, pop = $('#pop');
+    $('#flash').classList.remove('go'); void $('#flash').offsetWidth; $('#flash').classList.add('go');
+    $('#popImg').src = shot.url;
+    $('#popTxt').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    $('#popTxt').append('Đã quét ' + SIDE[shot.side]);
+    pop.style.left = g.x + g.w * 0.08 + 'px'; pop.style.width = g.w * 0.84 + 'px'; pop.style.top = g.y + g.h * 0.04 + 'px';
+    pop.hidden = false;
+    $('#sideBadge').hidden = true;
+    drawOverlay(null, 'ok');
+    setChips({ pos: 'ok', side: 'ok', sharp: 'ok', light: 'ok' });
+    await sleep(1250);
+    pop.hidden = true;
+  }
+
+  function afterCapture() {
+    const exp = expectedSide();
+    if (S.mode === 'single' || !exp) { // đủ 2 mặt hoặc quét lại một mặt
+      stopCamera(); renderReview(); show('review'); S.busy = false; return;
+    }
+    // còn thiếu mặt kia: tiếp tục quét
+    resetTracker(); updateSteps();
+    setMsg(initialMsg(), 'info', true);
+    setChips({ pos: 'idle', side: 'idle', sharp: 'idle', light: 'idle' });
+    drawOverlay(null, 'idle');
+    S.busy = false;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Luồng điều hướng                                                    */
+  /* ------------------------------------------------------------------ */
+  async function beginScan(mode, target) {
+    S.mode = mode; S.target = target || null; S.busy = false;
+    if (mode === 'full') { for (const k of ['front', 'back']) { if (S.shots[k]) URL.revokeObjectURL(S.shots[k].url); S.shots[k] = null; } S.confirmed = false; }
+    show('scan'); resetTracker(); layout(); updateSteps();
+    setMsg(initialMsg(), 'info', true); setChips({}); $('#sideBadge').hidden = true;
+    try { await startCamera(); }
+    catch (e) { stopCamera(); return showError(e); }
+    layout();
+    S.scanning = true; loop();
+  }
+
+  function showError(e) {
+    const name = (e && e.name) || 'Error';
+    let title = 'Không mở được camera', text = 'Đã có lỗi khi truy cập camera.', list = [];
+    if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+      title = 'Chưa được cấp quyền camera';
+      text = 'Trình duyệt đang chặn camera cho trang này.';
+      list = ['Bấm biểu tượng ổ khóa cạnh thanh địa chỉ, chọn cho phép Camera.', 'Sau đó bấm Thử lại.', 'Nếu đang mở trong ứng dụng khác (Zalo, Facebook…), hãy mở bằng Chrome hoặc Safari.'];
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      title = 'Không tìm thấy camera'; text = 'Thiết bị này không có camera hoặc camera đang bị tắt.';
+    } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+      title = 'Camera đang bận'; text = 'Một ứng dụng hoặc thẻ trình duyệt khác đang dùng camera.'; list = ['Đóng ứng dụng đang dùng camera rồi bấm Thử lại.'];
+    } else if (name === 'NoApi') {
+      title = 'Trình duyệt không hỗ trợ camera'; text = 'Trang cần HTTPS và một trình duyệt mới (Chrome, Safari, Edge, Firefox).';
+    }
+    $('#errTitle').textContent = title; $('#errText').textContent = text;
+    const ul = $('#errList'); ul.innerHTML = ''; for (const t of list) { const li = document.createElement('li'); li.textContent = t; ul.append(li); }
+    show('error');
+  }
+
+  function renderReview() {
+    const box = $('#shots'); box.innerHTML = '';
+    for (const side of ['front', 'back']) {
+      const s = S.shots[side]; if (!s) continue;
+      const art = document.createElement('article'); art.className = 'shot'; art.dataset.side = side;
+      art.innerHTML = '<div class="shot-head"><span></span><span class="tag"></span></div>' +
+        '<button class="thumb" type="button"><img alt=""></button><div class="shot-meta"><span></span><span></span></div>' +
+        '<div class="shot-actions"><button class="btn sm" data-act="rescan" type="button">Quét lại</button><button class="btn sm" data-act="dl" type="button">Tải ảnh</button></div>';
+      $('.shot-head span', art).textContent = SIDE_UP[side];
+      const tag = $('.tag', art); tag.textContent = s.assumed ? 'Gán theo thứ tự' : 'Tự nhận dạng'; if (s.assumed) tag.classList.add('warn');
+      const im = $('img', art); im.src = s.url; im.alt = 'Ảnh ' + SIDE[side] + ' CCCD';
+      const metas = $$('.shot-meta span', art); metas[0].textContent = `${s.w} × ${s.h} px`; metas[1].textContent = fmtKB(s.bytes);
+      $('.thumb', art).setAttribute('aria-label', 'Phóng to ảnh ' + SIDE[side]);
+      box.append(art);
+    }
+    $('#btnSwap').hidden = !(S.shots.front && S.shots.back);
+    $('#btnConfirm').disabled = !(S.shots.front && S.shots.back);
+  }
+
+  function renderDone() {
+    const box = $('#doneThumbs'); box.innerHTML = '';
+    for (const side of ['front', 'back']) {
+      const im = document.createElement('img'); im.src = S.shots[side].url; im.alt = 'Ảnh ' + SIDE[side]; box.append(im);
+    }
+    $('#btnShare').hidden = !canShare();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tải về: từng ảnh, ZIP, chia sẻ                                      */
+  /* ------------------------------------------------------------------ */
+  let dlCap = null;
+  if (window.claude && typeof window.claude.use === 'function') {
+    try { Promise.resolve(window.claude.use('downloads')).then((d) => { dlCap = d || null; }).catch(() => {}); } catch (e) { /* bỏ qua */ }
+  }
+  async function saveBlob(name, blob) {
+    if (dlCap) {
+      try { await dlCap.save({ filename: name, data: blob }); return true; }
+      catch (e) { if (e && e.code === 'declined') return false; toast('Không lưu được tệp trong chế độ xem này.'); return false; }
+    }
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return true;
+  }
+
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  /** ZIP không nén (store): đủ cho ảnh JPEG đã nén sẵn, không cần thư viện. */
+  function zipStore(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+    const d = new Date(), dt = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dd = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    for (const f of files) {
+      const name = enc.encode(f.name), crc = crc32(f.data);
+      const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, crc, true); lh.setUint32(18, f.data.length, true); lh.setUint32(22, f.data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(lh.buffer, name, f.data);
+      const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, crc, true); ch.setUint32(20, f.data.length, true); ch.setUint32(24, f.data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+      central.push(ch.buffer, name);
+      offset += 30 + name.length + f.data.length;
+    }
+    let cdSize = 0; for (let i = 0; i < central.length; i++) cdSize += central[i].byteLength !== undefined ? central[i].byteLength : central[i].length;
+    const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+  }
+  async function downloadZip() {
+    const files = [];
+    for (const side of ['front', 'back']) files.push({ name: fileName(S.shots[side]), data: new Uint8Array(await S.shots[side].blob.arrayBuffer()) });
+    const ok = await saveBlob(`cccd_${stamp(new Date())}.zip`, zipStore(files));
+    if (ok) toast('Đã tạo tệp ZIP');
+  }
+  function canShare() {
+    try {
+      if (!navigator.canShare || !navigator.share || !S.shots.front || !S.shots.back) return false;
+      return navigator.canShare({ files: ['front', 'back'].map((s) => new File([S.shots[s].blob], fileName(S.shots[s]), { type: 'image/jpeg' })) });
+    } catch (e) { return false; }
+  }
+  async function shareBoth() {
+    try { await navigator.share({ files: ['front', 'back'].map((s) => new File([S.shots[s].blob], fileName(S.shots[s]), { type: 'image/jpeg' })), title: 'Ảnh CCCD' }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('Không mở được bảng chia sẻ.'); }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sự kiện                                                             */
+  /* ------------------------------------------------------------------ */
+  function confirmAll() {
+    S.confirmed = true;
+    const detail = { front: S.shots.front.blob, back: S.shots.back.blob, frontName: fileName(S.shots.front), backName: fileName(S.shots.back) };
+    window.dispatchEvent(new CustomEvent('cccd:confirmed', { detail }));
+    if (typeof api.onConfirm === 'function') { try { api.onConfirm(detail); } catch (e) { console.error(e); } }
+    renderDone(); show('done');
+  }
+  function fullReset() {
+    stopCamera();
+    for (const k of ['front', 'back']) { if (S.shots[k]) URL.revokeObjectURL(S.shots[k].url); S.shots[k] = null; }
+    S.confirmed = false; S.mode = 'full'; S.target = null; S.busy = false; show('intro');
+  }
+
+  $('#btnStart').addEventListener('click', () => beginScan('full'));
+  $('#btnClose').addEventListener('click', () => { stopCamera(); S.busy = false; if (S.mode === 'single' && S.shots.front && S.shots.back) { renderReview(); show('review'); } else { show('intro'); } });
+  $('#btnRetry').addEventListener('click', () => beginScan(S.mode, S.target));
+  $('#btnBackIntro').addEventListener('click', () => show('intro'));
+  $('#btnTorch').addEventListener('click', async () => {
+    const b = $('#btnTorch'), on = b.getAttribute('aria-pressed') !== 'true';
+    try { await S.track.applyConstraints({ advanced: [{ torch: on }] }); b.setAttribute('aria-pressed', String(on)); S.torch = on; }
+    catch (e) { toast('Thiết bị không bật được đèn flash.'); }
+  });
+  $('#btnSwitch').addEventListener('click', async () => {
+    if (S.devices.length < 2) return;
+    const next = S.devices[(S.devIdx + 1) % S.devices.length];
+    S.scanning = false; clearTimeout(S.timer);
+    try { await startCamera(next.deviceId); layout(); resetTracker(); S.scanning = true; loop(); } catch (e) { stopCamera(); showError(e); }
+  });
+  $('#shots').addEventListener('click', (ev) => {
+    const art = ev.target.closest('.shot'); if (!art) return;
+    const side = art.dataset.side, act = ev.target.closest('[data-act]');
+    if (ev.target.closest('.thumb')) { $('#lightImg').src = S.shots[side].url; $('#lightbox').hidden = false; return; }
+    if (!act) return;
+    if (act.dataset.act === 'dl') saveBlob(fileName(S.shots[side]), S.shots[side].blob);
+    if (act.dataset.act === 'rescan') beginScan('single', side);
+  });
+  $('#lightbox').addEventListener('click', () => { $('#lightbox').hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#lightbox').hidden = true; });
+  $('#btnSwap').addEventListener('click', () => {
+    const f = S.shots.front, b = S.shots.back; if (!f || !b) return;
+    S.shots.front = Object.assign(b, { side: 'front', assumed: false }); S.shots.back = Object.assign(f, { side: 'back', assumed: false });
+    renderReview(); toast('Đã đổi chỗ hai ảnh');
+  });
+  $('#btnRescanAll').addEventListener('click', () => beginScan('full'));
+  $('#btnConfirm').addEventListener('click', confirmAll);
+  $('#btnZip').addEventListener('click', downloadZip);
+  $('#btnDlFront').addEventListener('click', () => saveBlob(fileName(S.shots.front), S.shots.front.blob));
+  $('#btnDlBack').addEventListener('click', () => saveBlob(fileName(S.shots.back), S.shots.back.blob));
+  $('#btnShare').addEventListener('click', shareBoth);
+  $('#btnNew').addEventListener('click', fullReset);
+
+  window.addEventListener('resize', () => { if (S.screen === 'scan') layout(); });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (S.screen === 'scan') layout(); }).observe($('#stage'));
+  document.addEventListener('visibilitychange', async () => {
+    if (S.screen !== 'scan') return;
+    if (document.hidden) { S.scanning = false; clearTimeout(S.timer); if (S.stream) for (const t of S.stream.getTracks()) t.enabled = false; }
+    else if (S.stream) { for (const t of S.stream.getTracks()) t.enabled = true; if (!S.busy) { S.scanning = true; loop(); } }
+  });
+  window.addEventListener('pagehide', stopCamera);
+
+  /* ------------------------------------------------------------------ */
+  /* Kiểm tra môi trường khi mở trang                                    */
+  /* ------------------------------------------------------------------ */
+  (function env() {
+    const ua = navigator.userAgent || '', banner = $('#envBanner');
+    const inApp = /(FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|MicroMessenger|Messenger|TikTok|Snapchat)/i.test(ua);
+    const noApi = !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    if (noApi) {
+      banner.hidden = false;
+      banner.innerHTML = window.isSecureContext === false
+        ? '<b>Trang chưa chạy qua HTTPS.</b> Trình duyệt chỉ cho dùng camera trên HTTPS hoặc localhost.'
+        : '<b>Trình duyệt này không hỗ trợ camera.</b> Hãy mở trang bằng Chrome, Safari hoặc Edge bản mới.';
+      $('#btnStart').disabled = true;
+    } else if (inApp) {
+      banner.hidden = false;
+      banner.innerHTML = '<b>Bạn đang mở trong ứng dụng khác.</b> Một số ứng dụng chặn camera. Nếu không quét được, hãy mở liên kết này bằng Chrome hoặc Safari.';
+    }
+  })();
+
+  const api = { version: '1.0.0', onConfirm: null, reset: fullReset, get result() { return { front: S.shots.front && S.shots.front.blob, back: S.shots.back && S.shots.back.blob, confirmed: S.confirmed }; } };
+  window.CCCDScanner = api;
+  if (DEBUG) api._debug = { S, CFG, guideInVideo, layout, HINT };
+  show('intro');
+})();
+
+</script>
+</body>
+</html>
