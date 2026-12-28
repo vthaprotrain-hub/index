@@ -199,7 +199,7 @@ h1,h2,p{margin:0;text-wrap:balance}
 
     <ol class="steps-list">
       <li><span><b>Đặt thẻ nằm ngang</b> vào khung, thẻ vừa khít bốn góc.</span></li>
-      <li><span><b>Giữ yên máy</b>. Khi thẻ khớp khung và đủ nét, trang tự chụp.</span></li>
+      <li><span><b>Giữ yên máy</b> chừng nửa giây. Thẻ gần khớp khung là được (lệch nhẹ, hơi nhỏ hoặc hơi lớn vẫn nhận), đủ nét là trang tự chụp.</span></li>
       <li><span><b>Lật mặt còn lại</b> và làm tương tự, sau đó xem lại và xác nhận.</span></li>
     </ol>
 
@@ -341,7 +341,7 @@ h1,h2,p{margin:0;text-wrap:balance}
   const DEFAULTS = {
     detect: {
       rays: 18, tMin: 0.15, tMax: 0.85,
-      bandIn: 0.17, bandOut: 0.10,      // dải tìm cạnh quanh khung (tỉ lệ theo cạnh tương ứng)
+      bandIn: 0.20, bandOut: 0.15,      // dải tìm cạnh quanh khung (tỉ lệ theo cạnh tương ứng)
       tEdge: 14,                        // ngưỡng gradient (0..255) cho cạnh thẻ
       tCard: 46,                        // sai lệch màu tối đa của "mặt trong" so với màu nền thẻ
       maxCands: 3, tol: 2.2, slopeMax: 0.36,
@@ -349,7 +349,7 @@ h1,h2,p{margin:0;text-wrap:balance}
       outerPref: 0.7,                   // ưu tiên đường ngoài cùng nếu điểm ≥ 70% đường tốt nhất
       aspectTol: 0.10
     },
-    align: { scaleMin: 0.93, scaleMax: 1.07, centerX: 0.03, centerY: 0.04, cornerTol: 0.05, perspTol: 0.07 },
+    align: { scaleMin: 0.89, scaleMax: 1.06, centerX: 0.07, centerY: 0.10, cornerTol: 0.17, perspTol: 0.11, rotMax: 9 },
     quality: {
       minSharp: 0.54,                   // tỉ lệ gradient mất đi khi làm mờ thêm (nét ≈ 0.64, mờ σ≥1.2 ≈ 0.48)
       minLV: 50,                        // sàn phương sai Laplacian: bắt ảnh quá phẳng/thiếu chi tiết
@@ -602,7 +602,7 @@ h1,h2,p{margin:0;text-wrap:balance}
    * @param guide {x,y,w,h} khung hướng dẫn trong toạ độ ảnh
    * @param cc    màu nền thẻ ước lượng {r,g,b}
    */
-  function detectQuad(img, guide, cc, opt) {
+  function detectOnce(img, guide, cc, opt) {
     const o = merge(DEFAULTS.detect, opt);
     const g = guide;
     const q0 = [{ x: g.x, y: g.y }, { x: g.x + g.w, y: g.y }, { x: g.x + g.w, y: g.y + g.h }, { x: g.x, y: g.y + g.h }];
@@ -619,6 +619,19 @@ h1,h2,p{margin:0;text-wrap:balance}
     if (m.angles.some((a) => Math.abs(a - 90) > 14)) return { ok: false, reason: 'shape:angle', fits: r.fits, quad: r.quad, metrics: m };
     if (Math.abs(m.aspect / CARD_ASPECT - 1) > o.aspectTol) return { ok: false, reason: 'shape:aspect', fits: r.fits, quad: r.quad, metrics: m };
     return r;
+  }
+
+  /**
+   * Dò viền thẻ. Lần 1 dùng ngưỡng chuẩn; nếu một cạnh quá yếu (thẻ in dải màu chuyển nên màu sát mép khác màu giữa thẻ,
+   * thường gặp khi thẻ đặt lệch khung) thì thử lại lần 2 với ngưỡng màu/cạnh nới hơn. Hình dạng vẫn bị kiểm tra chặt (lồi, góc ~90°, tỉ lệ ID-1).
+   */
+  function detectQuad(img, guide, cc, opt) {
+    const r = detectOnce(img, guide, cc, opt);
+    if (r.ok || !/^weak/.test(r.reason || '')) return r;
+    const o = merge(DEFAULTS.detect, opt);
+    const r2 = detectOnce(img, guide, cc, Object.assign({}, opt, { tCard: o.tCard * 1.5, tEdge: o.tEdge * 0.85 }));
+    if (r2.ok) r2.relaxed = true;
+    return r2.ok ? r2 : r;
   }
 
   /** Giai đoạn 2: tinh chỉnh 4 cạnh trên ảnh độ phân giải gốc, trong dải hẹp quanh quad đã biết. */
@@ -661,7 +674,7 @@ h1,h2,p{margin:0;text-wrap:balance}
     else if (Math.abs(dx) > o.centerX) hint = dx < 0 ? 'moveRight' : 'moveLeft';
     else if (Math.abs(dy) > o.centerY) hint = dy < 0 ? 'moveDown' : 'moveUp';
     else if (persp > o.perspTol) hint = 'persp';
-    else if (dev > o.cornerTol) hint = 'tilt';
+    else if (Math.abs(rot) > o.rotMax || dev > o.cornerTol) hint = 'tilt';
     return { ok: hint === null, hint, scale, dx, dy, dev, persp, rot };
   }
 
@@ -726,6 +739,149 @@ h1,h2,p{margin:0;text-wrap:balance}
     };
     corner(r, r, 0, 0); corner(W - r, r, W - r, 0); corner(W - r, H - r, W - r, H - r); corner(r, H - r, 0, H - r);
     return card;
+  }
+
+
+  /* ------------------------------------------------------------------ */
+  /* Xử lý sau khi quét: cắt sát viền, cân sáng, làm nét                  */
+  /* ------------------------------------------------------------------ */
+  /** Thu nhỏ quad theo từng cạnh (t,r,b,l là tỉ lệ so với chiều cao/chiều rộng thẻ), đúng cả khi có phối cảnh. */
+  function insetQuad(q, ins) {
+    const H = quadToHomography(q);
+    const P = (u, v) => { const w = H.g * u + H.h * v + 1; return { x: (H.a * u + H.b * v + H.c) / w, y: (H.d * u + H.e * v + H.f) / w }; };
+    return [P(ins.l, ins.t), P(1 - ins.r, ins.t), P(1 - ins.r, 1 - ins.b), P(ins.l, 1 - ins.b)];
+  }
+
+  /**
+   * Tự cắt sát viền: ảnh thẻ cắt phẳng thường còn sót 1–3 px nền (hoặc bóng, vành sáng) ở mép.
+   * Với từng cạnh, so màu trung vị của các dòng sát mép với màu "tham chiếu" ngay phía trong; dòng nào lệch nhiều → bỏ.
+   * Trả về quad đã thu vào và số px đã cắt (trên thẻ chuẩn hoá 480×303).
+   */
+  function trimBorder(img, quad, opt) {
+    const o = Object.assign({ W: 480, H: 303, maxFrac: 0.022, thr: 34, depth: 12, margin: 0.14, pad: 0.012 }, opt);
+    // warp thử trên quad nới ra một chút để thấy cả phần nền ngoài mép
+    const ext = insetQuad(quad, { t: -o.pad, r: -o.pad, b: -o.pad, l: -o.pad });
+    const W = o.W, H = o.H, small = warp(img, ext, W, H, { ss: 1 }), d = small.data;
+    const k0 = o.pad / (1 + 2 * o.pad), px = Math.round(k0 * W), py = Math.round(k0 * H);   // vị trí mép thật trong ảnh nới
+    const sx = (1 + 2 * o.pad) / W, sy = (1 + 2 * o.pad) / H;                              // 1 px ảnh nới = sx (sy) bề rộng (cao) thẻ
+    const lineMed = (get, n, lo, hi) => {                               // trung vị RGB của một dòng (bỏ 14% hai đầu: góc bo tròn)
+      const r = [], g = [], b = [];
+      for (let i = Math.round(n * o.margin); i < Math.round(n * (1 - o.margin)); i += 2) { const k = get(i); r.push(d[k]); g.push(d[k + 1]); b.push(d[k + 2]); }
+      const m = (a) => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
+      return [m(r), m(g), m(b)];
+    };
+    const dist = (a, b) => (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3;
+    // side: 0=trên 1=phải 2=dưới 3=trái; k = chỉ số dòng (0 = mép ngoài cùng của ảnh nới)
+    const getter = [
+      (k) => (i) => ((k) * W + i) * 4,
+      (k) => (i) => (i * W + (W - 1 - k)) * 4,
+      (k) => (i) => ((H - 1 - k) * W + i) * 4,
+      (k) => (i) => (i * W + k) * 4
+    ];
+    const len = [W, H, W, H], edge = [py, px, py, px], maxPx = [Math.round(o.maxFrac * H), Math.round(o.maxFrac * W), Math.round(o.maxFrac * H), Math.round(o.maxFrac * W)];
+    const cut = [0, 0, 0, 0];
+    for (let s = 0; s < 4; s++) {
+      // tham chiếu: các dòng nằm sâu vào trong thẻ (cách mép thật 8–12 px)
+      const refs = [];
+      for (let j = edge[s] + 8; j < edge[s] + 8 + 5; j++) refs.push(lineMed(getter[s](j), len[s]));
+      const ref = [0, 1, 2].map((c) => { const v = refs.map((x) => x[c]).sort((a, b) => a - b); return v[v.length >> 1]; });
+      // đi từ ngoài vào: nền bên ngoài mép thật (k < edge) luôn bị coi là nền; sau mép thật, dòng nào còn lệch màu so với tham chiếu thì cắt
+      let last = -1;
+      for (let j = edge[s]; j < edge[s] + maxPx[s] + 1; j++) {
+        if (dist(lineMed(getter[s](j), len[s]), ref) > o.thr) last = j - edge[s]; else if (last >= 0 && j - edge[s] > last + 1) break;
+      }
+      cut[s] = last >= 0 ? last + 2 : 0;   // +1 px an toàn
+    }
+    const ins = { t: cut[0] * sy, r: cut[1] * sx, b: cut[2] * sy, l: cut[3] * sx };
+    return { quad: (cut[0] + cut[1] + cut[2] + cut[3]) ? insetQuad(quad, ins) : quad, cut };
+  }
+
+  /** Box blur tách trục trên một kênh Float32/Uint8 (bán kính r), dùng tổng tích luỹ. */
+  function boxBlur(src, w, h, r) {
+    const tmp = new Float32Array(w * h), out = new Float32Array(w * h), n = 2 * r + 1;
+    for (let y = 0; y < h; y++) {
+      const o = y * w; let s = 0;
+      for (let x = -r; x <= r; x++) s += src[o + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        tmp[o + x] = s / n;
+        s += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) {
+        out[y * w + x] = s / n;
+        s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Tăng cường ảnh thẻ đã cắt phẳng (đổi trực tiếp trên card.data):
+   *  1) san phẳng ánh sáng không đều (bóng đổ, đèn lệch một bên) bằng trường độ sáng nền ước lượng theo lưới,
+   *  2) kéo giãn mức sáng nhẹ nếu ảnh bị "xám",
+   *  3) làm nét nhẹ (unsharp) để chữ nhỏ rõ hơn sau khi thu phóng.
+   * Mọi bước đều bị chặn biên độ để không làm biến dạng màu/chi tiết thẻ.
+   */
+  function enhanceCard(card, opt) {
+    const o = Object.assign({ gridX: 8, gridY: 5, shadeMax: 1.22, shadeMin: 0.88, shadeSkip: 0.06, stretchMax: 1.2, sharpAmt: 0.55, sharpR: 1, sharpThr: 3 }, opt);
+    const W = card.w, H = card.h, d = card.data, n = W * H, info = {};
+    const Y = new Uint8Array(n);
+    for (let i = 0, k = 0; i < n; i++, k += 4) Y[i] = (d[k] * 77 + d[k + 1] * 150 + d[k + 2] * 29) >> 8;
+    // 1) trường độ sáng nền: phân vị 85% của từng ô lưới, nội suy song tuyến
+    const gx = o.gridX, gy = o.gridY, cell = new Float32Array(gx * gy);
+    for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+      const x0 = Math.floor(i * W / gx), x1 = Math.floor((i + 1) * W / gx), y0 = Math.floor(j * H / gy), y1 = Math.floor((j + 1) * H / gy);
+      const hist = new Uint32Array(256); let cnt = 0;
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { hist[Y[y * W + x]]++; cnt++; }
+      let acc = 0, t = cnt * 0.85, v = 255; for (let b = 0; b < 256; b++) { acc += hist[b]; if (acc >= t) { v = b; break; } }
+      cell[j * gx + i] = v;
+    }
+    const sorted = Array.from(cell).sort((a, b) => a - b), ref = sorted[Math.floor(sorted.length * 0.6)];
+    const spread = sorted[sorted.length - 1] / Math.max(1, sorted[0]);
+    info.shade = +spread.toFixed(3);
+    if (spread > 1 + o.shadeSkip && ref > 60) {
+      const field = (x, y) => {
+        const fx = Math.min(gx - 1, Math.max(0, (x + 0.5) / W * gx - 0.5)), fy = Math.min(gy - 1, Math.max(0, (y + 0.5) / H * gy - 0.5));
+        const i0 = Math.floor(fx), j0 = Math.floor(fy), i1 = Math.min(gx - 1, i0 + 1), j1 = Math.min(gy - 1, j0 + 1), ax = fx - i0, ay = fy - j0;
+        return (cell[j0 * gx + i0] * (1 - ax) + cell[j0 * gx + i1] * ax) * (1 - ay) + (cell[j1 * gx + i0] * (1 - ax) + cell[j1 * gx + i1] * ax) * ay;
+      };
+      // bảng gain theo từng ô lưới nhỏ (tính 1 lần cho mỗi hàng/cột thay vì mỗi điểm)
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const f = field(x, y); let g = f > 1 ? ref / f : 1;
+          g = g < o.shadeMin ? o.shadeMin : g > o.shadeMax ? o.shadeMax : g;
+          if (g !== 1) { const k = (y * W + x) * 4; d[k] = Math.min(255, d[k] * g); d[k + 1] = Math.min(255, d[k + 1] * g); d[k + 2] = Math.min(255, d[k + 2] * g); }
+        }
+      }
+      info.shaded = true;
+    }
+    // 2) kéo giãn mức sáng (chỉ khi ảnh bị xám): p1 → ~tối, p99.5 → ~sáng
+    const hist2 = new Uint32Array(256);
+    for (let i = 0, k = 0; i < n; i += 3, k += 12) hist2[(d[k] * 77 + d[k + 1] * 150 + d[k + 2] * 29) >> 8]++;
+    const tot = Math.ceil(n / 3), pct = (p) => { let a = 0; for (let b = 0; b < 256; b++) { a += hist2[b]; if (a >= tot * p) return b; } return 255; };
+    const lo = Math.min(28, Math.max(0, pct(0.01) - 6)), hi = pct(0.995);
+    const kS = Math.min(o.stretchMax, Math.max(1, 250 / Math.max(60, hi - lo)));
+    info.stretch = +kS.toFixed(3);
+    if (kS > 1.04 || lo > 8) {
+      const lut = new Uint8Array(256); for (let v = 0; v < 256; v++) lut[v] = Math.min(255, Math.max(0, Math.round((v - lo) * kS)));
+      for (let k = 0; k < n * 4; k += 4) { d[k] = lut[d[k]]; d[k + 1] = lut[d[k + 1]]; d[k + 2] = lut[d[k + 2]]; }
+      info.levels = true;
+    }
+    // 3) làm nét nhẹ trên độ sáng (không làm lệch màu): Y' = Y + amt * (Y − blur(Y)), bỏ qua chênh lệch nhỏ (nhiễu)
+    for (let i = 0, k = 0; i < n; i++, k += 4) Y[i] = (d[k] * 77 + d[k + 1] * 150 + d[k + 2] * 29) >> 8;
+    let bl = boxBlur(Y, W, H, o.sharpR); bl = boxBlur(bl, W, H, o.sharpR);
+    for (let i = 0, k = 0; i < n; i++, k += 4) {
+      const diff = Y[i] - bl[i];
+      if (diff > o.sharpThr || diff < -o.sharpThr) {
+        const a = o.sharpAmt * diff;
+        d[k] = Math.min(255, Math.max(0, d[k] + a)); d[k + 1] = Math.min(255, Math.max(0, d[k + 1] + a)); d[k + 2] = Math.min(255, Math.max(0, d[k + 2] + a));
+      }
+    }
+    info.sharpened = true;
+    return info;
   }
 
   /** Thu nhỏ hình chữ nhật quad về tâm một chút để loại viền nền. */
@@ -950,7 +1106,7 @@ h1,h2,p{margin:0;text-wrap:balance}
   return {
     CARD_ASPECT, CARD_RADIUS, DEFAULTS,
     sampleRGB, medianRGB, detectQuad, refineQuad, evalAlignment, quadMetrics,
-    warp, applyRoundedMask, shrinkQuad, quadToHomography,
+    warp, applyRoundedMask, shrinkQuad, quadToHomography, insetQuad, trimBorder, enhanceCard,
     analyzeQuality, classify, descriptor, similarity, toGray,
     _internal: { buildRays, sidesFromQuad, rayProfile, candidatesOnRay }
   };
@@ -972,17 +1128,21 @@ h1,h2,p{margin:0;text-wrap:balance}
   /* ------------------------------------------------------------------ */
   const CFG = {
     analysisCardW: 640,   // bề rộng thẻ (px) trong ảnh phân tích
-    tickMs: 110,          // chu kỳ phân tích (~9 khung/giây)
-    holdTicks: 8,         // số chu kỳ liên tiếp đạt yêu cầu trước khi tự chụp (~0,9 giây)
-    stableJitter: 0.012,  // độ rung tối đa giữa hai chu kỳ (tỉ lệ bề rộng khung)
+    tickMs: 85,           // chu kỳ phân tích (~11 khung/giây)
+    holdTicks: 4,         // số chu kỳ liên tiếp đạt yêu cầu trước khi tự chụp (~0,35 giây)
+    stableJitter: 0.025,  // độ rung tối đa giữa hai chu kỳ (tỉ lệ bề rộng khung): tay cầm bình thường vẫn đạt
     guideFrac: 0.84,      // bề rộng khung so với bề rộng khung nhìn camera
     margin: 0.16,         // vùng phân tích mở rộng quanh khung
-    burst: 3, burstGapMs: 90,   // chụp 3 khung ở độ phân giải gốc, chọn khung nét nhất
+    burst: 3, burstGapMs: 45,   // chụp tối đa 3 khung ở độ phân giải gốc, chọn khung nét nhất
+    sharpEnough: 0.58,    // khung đầu đã nét hơn mức này (và đạt chất lượng) thì lấy luôn, không chụp thêm
+    enhance: true,        // sau khi cắt: san phẳng ánh sáng, kéo giãn mức sáng, làm nét nhẹ
+    celebrateMs: 650,     // thời gian hiện ảnh vừa quét
     maxNativeW: 2200,
-    outMin: 640, outMax: 1800, shrink: 0.004, jpegQ: 0.92,
+    outMin: 640, outMax: 1800, shrink: 0.002, jpegQ: 0.92,
     assumeMs: 4500,       // sau chừng này mà vẫn chưa nhận dạng được mặt thì tạm gán theo thứ tự
     simSame: 0.62,        // độ tương đồng bố cục ≥ ngưỡng này nghĩa là vẫn là mặt cũ
     noCardLongMs: 3500,
+    alignKeep: { scaleMin: 0.86, scaleMax: 1.09, centerX: 0.095, centerY: 0.135, cornerTol: 0.2, perspTol: 0.14, rotMax: 12 },   // dung sai khi đang giữ yên (nới thêm ~3% để tay rung không mất tiến độ)
     // yêu cầu camera theo khung hình (cạnh dài × cạnh ngắn). 4:3 cho góc nhìn RỘNG nhất ở hầu hết điện thoại (16:9 là bản cắt bớt của 4:3 → bị zoom)
     cam: { '4:3': { long: 2048, short: 1536 }, '16:9': { long: 1920, short: 1080 } }
   };
@@ -1330,7 +1490,8 @@ h1,h2,p{margin:0;text-wrap:balance}
 
     const quadV = det.quad.map(toVideo);
     const quadVp = quadV.map(toVp);
-    const al = C.evalAlignment(det.quad, guide);
+    // đang giữ yên (đã đạt) thì nới thêm một chút để tay hơi rung quanh biên không làm mất tiến độ giữ
+    const al = C.evalAlignment(det.quad, guide, S.hold > 0 ? CFG.alignKeep : undefined);
     const jitter = S.prevQuad ? Math.max(...det.quad.map((p, i) => Math.hypot(p.x - S.prevQuad[i].x, p.y - S.prevQuad[i].y))) / guide.w : 1;
     S.prevQuad = det.quad;
     info.dbg = { scale: +al.scale.toFixed(3), dx: +al.dx.toFixed(3), dy: +al.dy.toFixed(3), dev: +al.dev.toFixed(3), persp: +al.persp.toFixed(3), jit: +jitter.toFixed(4) };
@@ -1444,11 +1605,14 @@ h1,h2,p{margin:0;text-wrap:balance}
   async function capture(dec, cls, desc, quadV) {
     if (S.busy) return;
     S.busy = true;
+    const tCap = performance.now();
     setMsg(HINT.scanning, 'ok', true);
     await sleep(0);
     const frames = [];
     for (let i = 0; i < CFG.burst; i++) {
-      try { frames.push(grabFull(quadV)); } catch (e) { console.error(e); }
+      let f = null;
+      try { f = grabFull(quadV); frames.push(f); } catch (e) { console.error(e); }
+      if (f && f.q.ok && f.wN >= 300 && f.q.sharp >= CFG.sharpEnough) break;   // đủ nét → lấy luôn, chụp xong nhanh
       if (i < CFG.burst - 1) await sleep(CFG.burstGapMs);
     }
     const good = frames.filter((f) => f.q.ok && f.wN >= 300).sort((a, b) => b.q.sharp - a.q.sharp);
@@ -1463,8 +1627,12 @@ h1,h2,p{margin:0;text-wrap:balance}
     const best = good[0];
     const outW = Math.round(Math.min(CFG.outMax, Math.max(CFG.outMin, best.wN)));
     const outH = Math.round(outW / C.CARD_ASPECT);
-    const crop = C.shrinkQuad(best.quad, CFG.shrink);
+    // xử lý sau quét: (1) cắt sát viền thẻ, (2) cắt phẳng, (3) cân sáng + làm nét, (4) bo góc trắng
+    const tb = C.trimBorder(best.img, best.quad);
+    const crop = C.shrinkQuad(tb.quad, CFG.shrink);
     const card = C.warp(best.img, crop, outW, outH, { rot180: cls.rot180, ss: best.wN / outW >= 1.6 ? 2 : 1 });
+    const post = CFG.enhance ? C.enhanceCard(card) : {};
+    post.cut = tb.cut;
     C.applyRoundedMask(card);
     outCv.width = outW; outCv.height = outH;
     outCtx.putImageData(new ImageData(card.data, outW, outH), 0, 0);
@@ -1474,7 +1642,8 @@ h1,h2,p{margin:0;text-wrap:balance}
     const side = dec.side;
     if (dec.swap) { const o = S.shots[side]; if (o) { S.shots[other(side)] = Object.assign(o, { side: other(side), assumed: false }); S.shots[side] = null; } }
     const old = S.shots[side]; if (old) URL.revokeObjectURL(old.url);
-    const shot = { side, blob, url: URL.createObjectURL(blob), w: outW, h: outH, bytes: blob.size, time: new Date(), assumed: !!dec.assumed, desc: C.descriptor(best.small), sharp: best.q.sharp, refined: best.refined, refineWhy: best.refineWhy };
+    const shot = { side, blob, url: URL.createObjectURL(blob), w: outW, h: outH, bytes: blob.size, time: new Date(), assumed: !!dec.assumed, desc: C.descriptor(best.small), sharp: best.q.sharp, refined: best.refined, refineWhy: best.refineWhy, post, frames: frames.length };
+    shot.ms = Math.round(performance.now() - tCap);
     S.shots[side] = shot;
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* bỏ qua */ }
     await celebrate(shot);
@@ -1492,7 +1661,7 @@ h1,h2,p{margin:0;text-wrap:balance}
     $('#sideBadge').hidden = true;
     drawOverlay(null, 'ok');
     setChips({ pos: 'ok', side: 'ok', sharp: 'ok', light: 'ok' });
-    await sleep(1250);
+    await sleep(CFG.celebrateMs);
     pop.hidden = true;
   }
 
