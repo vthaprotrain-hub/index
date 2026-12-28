@@ -75,7 +75,7 @@ h1,h2,p{margin:0;text-wrap:balance}
 /* ---------- màn quét ---------- */
 .scan{background:#000}
 .stage{position:absolute;inset:0;overflow:hidden;background:#000}
-.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .hud-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(var(--safe-t) + 10px) max(12px,var(--safe-r)) 10px max(12px,var(--safe-l));background:linear-gradient(#000a,#0000)}
 .tools{display:flex;gap:8px;min-width:44px;justify-content:flex-end}
@@ -85,6 +85,13 @@ h1,h2,p{margin:0;text-wrap:balance}
 .sheet-panel{position:relative;width:100%;max-height:82%;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;border-top:1px solid var(--line-2);padding:10px 16px calc(var(--safe-b) + 16px);display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
 .sheet-grab{width:42px;height:4px;border-radius:2px;background:var(--idle);opacity:.6;margin:2px auto 2px}
 .sheet h3{margin:0;font-size:18px}
+.sheet-h{margin:6px 2px 0;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg-opt{text-align:left;display:grid;gap:2px;padding:11px 13px;min-height:58px;border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);cursor:pointer}
+.seg-opt b{font-size:15px}
+.seg-opt small{color:var(--ink-2);font-size:12.5px;line-height:1.35}
+.seg-opt[aria-checked="true"]{border-color:var(--teal);background:var(--teal-soft)}
+.seg-opt:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .sheet-note{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.5}
 .cam-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .cam-grp{margin:8px 2px 0;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
@@ -231,7 +238,7 @@ h1,h2,p{margin:0;text-wrap:balance}
     </ol>
     <div class="tools">
       <button class="icon-btn" id="btnTorch" aria-label="Bật đèn flash" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg></button>
-      <button class="icon-btn" id="btnSwitch" aria-label="Chọn camera" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M20 16v3h-3"/><path d="M5 9a8 8 0 0 1 13-3M19 15a8 8 0 0 1-13 3"/></svg></button>
+      <button class="icon-btn" id="btnSwitch" aria-label="Camera và khung hình" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M20 16v3h-3"/><path d="M5 9a8 8 0 0 1 13-3M19 15a8 8 0 0 1-13 3"/></svg></button>
     </div>
   </header>
   <footer class="hud-bottom" id="hudBottom">
@@ -247,7 +254,13 @@ h1,h2,p{margin:0;text-wrap:balance}
     <div class="sheet-back" id="camBack"></div>
     <div class="sheet-panel">
       <div class="sheet-grab"></div>
-      <h3 id="camSheetTitle">Chọn camera</h3>
+      <h3 id="camSheetTitle">Camera và khung hình</h3>
+      <h4 class="sheet-h">Khung hình</h4>
+      <div class="seg" id="aspectSeg" role="radiogroup" aria-label="Khung hình camera">
+        <button type="button" class="seg-opt" role="radio" data-aspect="4:3" data-hint="Rộng nhất, không bị zoom" aria-checked="true"><b>4:3 · Rộng</b><small>Rộng nhất, không bị zoom</small></button>
+        <button type="button" class="seg-opt" role="radio" data-aspect="16:9" data-hint="Cao hơn, nhìn hẹp hơn" aria-checked="false"><b>16:9 · Cao</b><small>Cao hơn, nhìn hẹp hơn</small></button>
+      </div>
+      <h4 class="sheet-h">Ống kính</h4>
       <p class="sheet-note">Luôn bắt đầu bằng camera mặc định (thường là ống kính chính, nét nhất). Máy có nhiều ống kính có thể thử đổi nếu ảnh bị méo, mờ hoặc không lấy nét được.</p>
       <ul class="cam-list" id="camList" role="radiogroup" aria-label="Danh sách camera"></ul>
       <button class="btn" id="camClose" type="button">Xong</button>
@@ -962,7 +975,7 @@ h1,h2,p{margin:0;text-wrap:balance}
     tickMs: 110,          // chu kỳ phân tích (~9 khung/giây)
     holdTicks: 8,         // số chu kỳ liên tiếp đạt yêu cầu trước khi tự chụp (~0,9 giây)
     stableJitter: 0.012,  // độ rung tối đa giữa hai chu kỳ (tỉ lệ bề rộng khung)
-    guideFrac: 0.88,      // bề rộng khung so với màn hình
+    guideFrac: 0.84,      // bề rộng khung so với bề rộng khung nhìn camera
     margin: 0.16,         // vùng phân tích mở rộng quanh khung
     burst: 3, burstGapMs: 90,   // chụp 3 khung ở độ phân giải gốc, chọn khung nét nhất
     maxNativeW: 2200,
@@ -970,7 +983,8 @@ h1,h2,p{margin:0;text-wrap:balance}
     assumeMs: 4500,       // sau chừng này mà vẫn chưa nhận dạng được mặt thì tạm gán theo thứ tự
     simSame: 0.62,        // độ tương đồng bố cục ≥ ngưỡng này nghĩa là vẫn là mặt cũ
     noCardLongMs: 3500,
-    cam: { w: 1920, h: 1080 }
+    // yêu cầu camera theo khung hình (cạnh dài × cạnh ngắn). 4:3 cho góc nhìn RỘNG nhất ở hầu hết điện thoại (16:9 là bản cắt bớt của 4:3 → bị zoom)
+    cam: { '4:3': { long: 2048, short: 1536 }, '16:9': { long: 1920, short: 1080 } }
   };
   const SIDE = { front: 'mặt trước', back: 'mặt sau' };
   const SIDE_UP = { front: 'MẶT TRƯỚC', back: 'MẶT SAU' };
@@ -1003,7 +1017,7 @@ h1,h2,p{margin:0;text-wrap:balance}
     screen: 'intro', mode: 'full', target: null,
     shots: { front: null, back: null }, confirmed: false,
     stream: null, track: null, devices: [], camPref: null, defaultDeviceId: null, sheetOpen: false, switching: false, torch: false, wake: null,
-    stageW: 0, stageH: 0, guideCss: null,
+    stageW: 0, stageH: 0, guideCss: null, vrect: null, aspect: '4:3',
     scanning: false, busy: false, timer: 0,
     hold: 0, prevQuad: null, noCardSince: 0, unknownSince: 0, lastMsgAt: 0, lastMsg: '', lastTone: 'info',
     last: null, ms: 0, frame: 0
@@ -1079,8 +1093,9 @@ h1,h2,p{margin:0;text-wrap:balance}
     stopCamera();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('no-api'), { name: 'NoApi' });
     // yêu cầu độ phân giải theo chiều màn hình (dọc → khung hình dọc), tránh bị bóp về 1:1 trên một số máy
-    const portrait = window.innerHeight > window.innerWidth, cw = portrait ? CFG.cam.h : CFG.cam.w, ch = portrait ? CFG.cam.w : CFG.cam.h;
-    const mk = (extra) => ({ audio: false, video: Object.assign({ width: { ideal: cw }, height: { ideal: ch }, frameRate: { ideal: 30 } }, extra) });
+    const portrait = window.innerHeight > window.innerWidth, cam = CFG.cam[S.aspect] || CFG.cam['4:3'];
+    const cw = portrait ? cam.short : cam.long, ch = portrait ? cam.long : cam.short;
+    const mk = (extra) => ({ audio: false, video: Object.assign({ width: { ideal: cw }, height: { ideal: ch }, aspectRatio: { ideal: cw / ch }, frameRate: { ideal: 30 } }, extra) });
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia(mk(pref ? { deviceId: { exact: pref } } : { facingMode: { ideal: 'environment' } }));
@@ -1104,7 +1119,6 @@ h1,h2,p{margin:0;text-wrap:balance}
       $('#btnTorch').hidden = !caps.torch;
     } catch (e) { /* bỏ qua */ }
     try { const d = await navigator.mediaDevices.enumerateDevices(); S.devices = d.filter((x) => x.kind === 'videoinput'); } catch (e) { S.devices = []; }
-    $('#btnSwitch').hidden = S.devices.length < 2;
     S.lowRes = Math.max(video.videoWidth, video.videoHeight) < 1280;
     if (S.lowRes) toast(`Camera đang ở độ phân giải thấp (${video.videoWidth}×${video.videoHeight}). Thử chọn camera khác ở nút camera phía trên.`);
     try { if (navigator.wakeLock) S.wake = await navigator.wakeLock.request('screen'); } catch (e) { S.wake = null; }
@@ -1159,17 +1173,25 @@ h1,h2,p{margin:0;text-wrap:balance}
       }
     }
   }
+  function renderAspect() {
+    const cur = video.videoWidth ? `${video.videoWidth}×${video.videoHeight}` : '';
+    for (const b of document.querySelectorAll('#aspectSeg .seg-opt')) {
+      const on = b.dataset.aspect === S.aspect;
+      b.setAttribute('aria-checked', String(on));
+      const sm = b.querySelector('small'); sm.textContent = (on && cur ? 'đang dùng ' + cur : b.dataset.hint);
+    }
+  }
   async function openCamSheet() {
     if (S.busy || S.switching) return;
     try { S.devices = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'videoinput'); } catch (e) { /* giữ danh sách cũ */ }
-    S.sheetOpen = true; renderCamList(); $('#camSheet').hidden = false;
+    S.sheetOpen = true; renderAspect(); renderCamList(); $('#camSheet').hidden = false;
     const cur = $('#camList [aria-checked="true"]'); if (cur) cur.focus();
   }
   function closeCamSheet() { S.sheetOpen = false; $('#camSheet').hidden = true; }
 
-  async function switchCamera(pref) {
+  async function switchCamera(pref, force) {
     closeCamSheet();
-    if (S.switching || S.busy || pref === S.camPref) return;
+    if (S.switching || S.busy || (pref === S.camPref && !force)) return;
     const prev = S.camPref;
     S.switching = true; S.scanning = false; clearTimeout(S.timer);
     setMsg('Đang chuyển camera…', 'info', true); $('#sideBadge').hidden = true; setChips({});
@@ -1183,7 +1205,8 @@ h1,h2,p{margin:0;text-wrap:balance}
     S.switching = false; S.scanning = true; loop();
     if (ok) {
       const cams = describeCams(S.devices), id = S.track.getSettings && S.track.getSettings().deviceId, c = cams.find((x) => x.id === id);
-      toast(pref === null ? 'Đã về camera mặc định' : 'Đang dùng: ' + (c ? c.name : 'camera đã chọn') + ` (${video.videoWidth}×${video.videoHeight})`);
+      if (force) toast(`Khung hình ${S.aspect} (${video.videoWidth}×${video.videoHeight})`);
+      else toast(pref === null ? 'Đã về camera mặc định' : 'Đang dùng: ' + (c ? c.name : 'camera đã chọn') + ` (${video.videoWidth}×${video.videoHeight})`);
     }
   }
 
@@ -1194,13 +1217,17 @@ h1,h2,p{margin:0;text-wrap:balance}
     const st = $('#stage'), W = st.clientWidth, H = st.clientHeight;
     if (!W || !H) return;
     S.stageW = W; S.stageH = H;
-    const compact = H <= 520;
-    const top = $('#hudTop').offsetHeight + (compact ? 14 : 36), bottom = $('#hudBottom').offsetHeight + 12;
-    const availH = Math.max(120, H - top - bottom);
-    let gw = Math.min(W * CFG.guideFrac, availH * C.CARD_ASPECT * 0.97);
-    gw = Math.max(160, gw);
-    const gh = gw / C.CARD_ASPECT;
-    S.guideCss = { x: (W - gw) / 2, y: top + (availH - gh) / 2, w: gw, h: gh };
+    // Khung nhìn camera: vừa KHÍT CHIỀU NGANG màn hình (màn nằm ngang thì vừa chiều cao), KHÔNG cắt cạnh nào → không bị zoom.
+    // Chiều cao khung nhìn theo tỉ lệ thật của camera; phần màn hình còn lại để đen cho thanh trên/dưới.
+    const vw = video.videoWidth || (W < H ? 3 : 4), vh = video.videoHeight || (W < H ? 4 : 3);
+    const s = Math.min(W / vw, H / vh), w = vw * s, h = vh * s, x = (W - w) / 2;
+    const topH = $('#hudTop').offsetHeight, botH = $('#hudBottom').offsetHeight, room = H - topH - botH;
+    const y = h <= room ? topH + (room - h) / 2 : (H - h) / 2;
+    S.vrect = { x, y, w, h, vw, vh };
+    const vs = video.style; vs.left = x + 'px'; vs.top = y + 'px'; vs.width = w + 'px'; vs.height = h + 'px';
+    // khung hướng dẫn nằm giữa khung nhìn
+    const gw = Math.max(120, Math.min(w * CFG.guideFrac, h * 0.92 * C.CARD_ASPECT)), gh = gw / C.CARD_ASPECT;
+    S.guideCss = { x: x + (w - gw) / 2, y: y + (h - gh) / 2, w: gw, h: gh };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr);
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1212,9 +1239,8 @@ h1,h2,p{margin:0;text-wrap:balance}
     b.style.left = g.x + 'px'; b.style.top = Math.max(4, g.y - 38) + 'px';
   }
   function guideInVideo() {
-    const vw = video.videoWidth, vh = video.videoHeight, W = S.stageW, H = S.stageH, g = S.guideCss;
-    const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
-    return { x: (g.x - ox) / s, y: (g.y - oy) / s, w: g.w / s, h: g.h / s, s, ox, oy };
+    const v = S.vrect, g = S.guideCss, s = v.w / v.vw;   // khung nhìn hiển thị đúng tỉ lệ video → cùng một hệ số cho cả hai trục
+    return { x: (g.x - v.x) / s, y: (g.y - v.y) / s, w: g.w / s, h: g.h / s, s, ox: v.x, oy: v.y };
   }
 
   function rr(ctx, x, y, w, h, r) {
@@ -1228,7 +1254,7 @@ h1,h2,p{margin:0;text-wrap:balance}
     const ctx = octx, W = S.stageW, H = S.stageH, r = g.w * 0.037;
     const col = tone === 'ok' ? '#35d07f' : tone === 'warn' ? '#ffc93c' : '#ffffff';
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(4,9,12,.6)';
+    ctx.fillStyle = 'rgba(4,9,12,.5)';
     ctx.beginPath(); ctx.rect(0, 0, W, H); rr(ctx, g.x, g.y, g.w, g.h, r); ctx.fill('evenodd');
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.beginPath(); rr(ctx, g.x, g.y, g.w, g.h, r); ctx.stroke();
     const L = Math.min(g.w, g.h) * 0.17;
@@ -1267,6 +1293,7 @@ h1,h2,p{margin:0;text-wrap:balance}
   function tick() {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || video.readyState < 2 || !S.guideCss) return;
+    if (!S.vrect || S.vrect.vw !== vw || S.vrect.vh !== vh) layout();
     S.frame++;
     const G = guideInVideo();
     const sa = Math.min(1, CFG.analysisCardW / G.w), M = CFG.margin * G.w;
@@ -1627,6 +1654,11 @@ h1,h2,p{margin:0;text-wrap:balance}
   $('#btnSwitch').addEventListener('click', openCamSheet);
   $('#camClose').addEventListener('click', closeCamSheet);
   $('#camBack').addEventListener('click', closeCamSheet);
+  $('#aspectSeg').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.seg-opt'); if (!b || b.dataset.aspect === S.aspect) return;
+    S.aspect = b.dataset.aspect; switchCamera(S.camPref, true);
+  });
+  video.addEventListener('resize', () => { if (S.screen === 'scan') layout(); });
   $('#camList').addEventListener('click', (ev) => { const b = ev.target.closest('.cam-opt'); if (b) switchCamera(b.dataset.pref ? b.dataset.pref : null); });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.sheetOpen) closeCamSheet(); });
 
@@ -1693,7 +1725,7 @@ h1,h2,p{margin:0;text-wrap:balance}
 
   const api = { version: '1.0.0', onConfirm: null, reset: fullReset, get result() { return { front: S.shots.front && S.shots.front.blob, back: S.shots.back && S.shots.back.blob, confirmed: S.confirmed }; } };
   window.CCCDScanner = api;
-  if (DEBUG) api._debug = { S, CFG, guideInVideo, layout, HINT, switchCamera, describeCams, openCamSheet, retarget };
+  if (DEBUG) api._debug = { S, CFG, renderAspect, guideInVideo, layout, HINT, switchCamera, describeCams, openCamSheet, retarget };
   show('intro');
 })();
 
